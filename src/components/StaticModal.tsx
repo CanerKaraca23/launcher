@@ -22,7 +22,7 @@ const StaticModal = ({ onDismiss, label, children }: IProps) => {
     >
       <ModalBackdrop />
       <Pressable
-        style={styles.dismissLayer}
+        style={[StyleSheet.absoluteFill, styles.dismissLayer]}
         focusable={false}
         onPress={onDismiss}
       />
@@ -35,8 +35,7 @@ const StaticModal = ({ onDismiss, label, children }: IProps) => {
 
 const styles = StyleSheet.create({
   dismissLayer: {
-    ...StyleSheet.absoluteFillObject,
-    ...({ cursor: "default" } as ViewStyle),
+    ...({ cursor: "default" } as unknown as ViewStyle),
   },
   center: {
     position: "fixed" as ViewStyle["position"],

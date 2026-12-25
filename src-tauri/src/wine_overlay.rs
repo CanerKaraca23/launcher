@@ -10,17 +10,17 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use once_cell::sync::Lazy;
 use tauri::{Window, WindowEvent};
 use webview2_com::{
     CapturePreviewCompletedHandler,
     Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+        ICoreWebView2, ICoreWebView2_Vtbl, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
     },
 };
+use windows::core::Interface;
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_WICPixelFormat32bppBGRA, IWICImagingFactory,
     WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
@@ -30,7 +30,7 @@ use windows::Win32::System::Com::{
     CoCreateInstance, IStream, CLSCTX_INPROC_SERVER, STREAM_SEEK_SET,
 };
 use windows_sys::Win32::Foundation::{
-    CloseHandle, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, WPARAM,
+    CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, WPARAM,
 };
 use windows_sys::Win32::System::Memory::{
     CreateFileMappingW, MapViewOfFile, UnmapViewOfFile, FILE_MAP_ALL_ACCESS,
@@ -81,8 +81,8 @@ impl OverlayState {
     }
 }
 
-static OVERLAYS: Lazy<Mutex<HashMap<String, Arc<OverlayState>>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static OVERLAYS: LazyLock<Mutex<HashMap<String, Arc<OverlayState>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn overlay_state(label: &str) -> Option<Arc<OverlayState>> {
     OVERLAYS
@@ -158,19 +158,20 @@ pub fn attach(window: &Window, game_pid: i32) {
             event,
             WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::Focused(_)
         ) {
-            unsafe { keep_parked(hwnd) };
+            unsafe { keep_parked(hwnd as _) };
         }
     });
 
     // WebView2 and window subclassing both want the window's own thread
     let owner = window.clone();
     let _ = window.with_webview(move |webview| unsafe {
-        park(hwnd);
+        park(hwnd as _);
         let Ok(core) = webview.controller().CoreWebView2() else {
             log::warn!("[wine_overlay] no CoreWebView2 for the overlay window");
             return;
         };
-        match Capture::new(hwnd, game_pid as u32, core, owner, state) {
+        let core: ICoreWebView2 = std::mem::transmute(core);
+        match Capture::new(hwnd as _, game_pid as u32, core, owner, state) {
             Some(capture) => {
                 log::info!(
                     "[wine_overlay] serving overlay frames for game {}",
@@ -305,7 +306,7 @@ impl Capture {
         window: Window,
         state: Arc<OverlayState>,
     ) -> Option<Self> {
-        let stream = CreateStreamOnHGlobal(0, true).ok()?;
+        let stream = CreateStreamOnHGlobal(windows::Win32::Foundation::HGLOBAL(std::ptr::null_mut()), true).ok()?;
         let factory: IWICImagingFactory =
             CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
         let frames = frame_block(game_pid)?;
@@ -323,7 +324,7 @@ impl Capture {
 
     // Decode the PNG CapturePreview wrote into the stream into the block
     unsafe fn publish(&mut self) -> windows::core::Result<()> {
-        self.stream.Seek(0, STREAM_SEEK_SET)?;
+        self.stream.Seek(0, STREAM_SEEK_SET, None)?;
         let decoder = self.factory.CreateDecoderFromStream(
             &self.stream,
             std::ptr::null(),
@@ -374,7 +375,7 @@ fn capture_next(mut capture: Box<Capture>) {
         keep_parked(capture.hwnd);
         capture.started = Instant::now();
         let _ = capture.stream.SetSize(0);
-        let _ = capture.stream.Seek(0, STREAM_SEEK_SET);
+        let _ = capture.stream.Seek(0, STREAM_SEEK_SET, None);
         let webview = capture.webview.clone();
         let stream = capture.stream.clone();
         let handler = CapturePreviewCompletedHandler::create(Box::new(move |result| {
@@ -400,11 +401,18 @@ fn capture_next(mut capture: Box<Capture>) {
             Ok(())
         }));
         state.capturing.store(true, Ordering::SeqCst);
-        if let Err(e) = webview.CapturePreview(
+        // Call `CapturePreview` via `ICoreWebView2`'s COM vtable directly so `windows`
+        // can upgrade independently of `webview2-com`'s `windows` version.
+        let webview_ptr: *mut std::ffi::c_void = std::mem::transmute_copy(&webview);
+        let vtbl = *(webview_ptr as *const *const ICoreWebView2_Vtbl);
+        let handler_ptr: *mut std::ffi::c_void = std::mem::transmute_copy(&handler);
+        let hr = ((*vtbl).CapturePreview)(
+            webview_ptr,
             COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
-            &stream,
-            &handler,
-        ) {
+            stream.as_raw(),
+            handler_ptr,
+        );
+        if let Err(e) = windows::core::HRESULT(hr.0).ok() {
             state.capturing.store(false, Ordering::SeqCst);
             log::warn!(
                 "[wine_overlay] CapturePreview failed, overlay frames stop: {}",
@@ -416,7 +424,7 @@ fn capture_next(mut capture: Box<Capture>) {
 
 // The named shared memory block the game reads
 struct FrameBlock {
-    mapping: isize,
+    mapping: HANDLE,
     view: *mut u8,
 }
 
@@ -427,8 +435,8 @@ unsafe impl Send for FrameBlock {}
 // block once and keeps reading it, and under Wine the name of a block goes
 // away with the last handle, even while the game still has it mapped. A block
 // per overlay would leave the game reading a dead block after a reopen.
-static FRAME_BLOCKS: Lazy<Mutex<HashMap<u32, Arc<Mutex<FrameBlock>>>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static FRAME_BLOCKS: LazyLock<Mutex<HashMap<u32, Arc<Mutex<FrameBlock>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn frame_block(game_pid: u32) -> Option<Arc<Mutex<FrameBlock>>> {
     let mut blocks = FRAME_BLOCKS.lock().ok()?;
@@ -454,7 +462,7 @@ impl FrameBlock {
             size as u32,
             name.as_ptr(),
         );
-        if mapping == 0 {
+        if mapping.is_null() {
             return None;
         }
         // Map exactly the size needed: this fails if another process created a

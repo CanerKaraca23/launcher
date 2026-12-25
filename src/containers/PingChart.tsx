@@ -184,9 +184,9 @@ const Chart = memo<ChartProps>(({ containerStyle }) => {
         tooltip: {
           callbacks: {
             label: (ctx) =>
-              ctx.parsed.y >= PING_TIMEOUT_VALUE
+              (ctx.parsed.y ?? 0) >= PING_TIMEOUT_VALUE
                 ? t("legacy_timeout")
-                : `${ctx.parsed.y} ms`,
+                : `${ctx.parsed.y ?? 0} ms`,
           },
         },
       },

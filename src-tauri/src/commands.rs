@@ -1,7 +1,7 @@
 use crate::{errors::LauncherError, helpers, injector, samp};
 use log::{error, info, warn};
 use md5::compute;
-use sevenz_rust::decompress_file;
+use sevenz_rust2::decompress_file;
 use std::fs::File;
 use std::io::Read;
 
@@ -110,7 +110,7 @@ pub fn is_process_alive(pid: u32) -> bool {
 
     unsafe {
         let handle: HANDLE = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if handle != 0 {
+        if !handle.is_null() {
             CloseHandle(handle);
             true
         } else {

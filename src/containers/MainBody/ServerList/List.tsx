@@ -29,7 +29,7 @@ import { legacyIcons } from "../../Legacy/icons";
 
 interface Props {
   data: Server[];
-  renderItem: (item: Server, index: number) => JSX.Element;
+  renderItem: (item: Server, index: number) => React.JSX.Element;
   scrollAnchor?: MutableRefObject<
     { listType: ListType; endpoint: string } | undefined
   >;

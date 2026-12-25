@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useRecentNicknames(onSelect: (name: string) => void) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const hideTimer = useRef<ReturnType<typeof setTimeout>>();
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
 
   const clearTimer = useCallback(() => clearTimeout(hideTimer.current), []);
   useEffect(() => clearTimer, [clearTimer]);

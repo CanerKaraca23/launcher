@@ -17,7 +17,9 @@ import { ListType } from "../../utils/types";
 export default function MainView() {
   const browser = useBrowser();
   const { filterMenu, listType } = useGenericTempState();
-  const scrollAnchor = useRef<{ listType: ListType; endpoint: string }>();
+  const scrollAnchor = useRef<
+    { listType: ListType; endpoint: string } | undefined
+  >(undefined);
   const list = (
     <BrowserList key={listType} {...browser} scrollAnchor={scrollAnchor} />
   );

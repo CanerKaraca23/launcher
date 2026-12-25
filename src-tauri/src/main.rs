@@ -63,7 +63,7 @@ async fn main() {
     });
 
     if let Err(exe_log_error) = exe_log_result {
-        let local_log_result = dirs_next::data_local_dir()
+        let local_log_result = dirs::data_local_dir()
             .ok_or_else(|| {
                 std::io::Error::new(std::io::ErrorKind::NotFound, "Local app data unavailable")
             })
@@ -149,7 +149,7 @@ async fn handle_cli_args() -> Result<()> {
 
                 let omp_client_path = format!(
                     "{}/{}/omp/{}",
-                    dirs_next::data_local_dir()
+                    dirs::data_local_dir()
                         .ok_or(LauncherError::InternalError(
                             "Failed to get data directory".to_string()
                         ))?
