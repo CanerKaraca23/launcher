@@ -1,9 +1,8 @@
-use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::thread;
 use tauri::{AppHandle, Manager, WindowBuilder, WindowUrl};
 
@@ -17,7 +16,8 @@ struct GameClient {
 
 type SharedClients = Arc<Mutex<HashMap<i32, GameClient>>>;
 
-static GAME_CLIENTS: Lazy<SharedClients> = Lazy::new(|| Arc::new(Mutex::new(HashMap::new())));
+static GAME_CLIENTS: LazyLock<SharedClients> =
+    LazyLock::new(|| Arc::new(Mutex::new(HashMap::new())));
 
 static IPC_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 static IPC_STARTED: AtomicBool = AtomicBool::new(false);

@@ -1,11 +1,9 @@
-use actix_web::web::Buf;
 use byteorder::{LittleEndian, ReadBytesExt};
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket as StdUdpSocket};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::net::{lookup_host, UdpSocket as TokioUdpSocket};
@@ -28,14 +26,14 @@ struct RateLimitEntry {
     params: QueryParams,
 }
 
-static OMP_EXTRA_INFO_LAST_UPDATE_LIST: Lazy<Mutex<HashMap<String, u64>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static OMP_EXTRA_INFO_LAST_UPDATE_LIST: LazyLock<Mutex<HashMap<String, u64>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
-static QUERY_RATE_LIMIT_LIST: Lazy<Mutex<HashMap<String, RateLimitEntry>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static QUERY_RATE_LIMIT_LIST: LazyLock<Mutex<HashMap<String, RateLimitEntry>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
-static CACHED_QUERY: Lazy<tokio::sync::Mutex<Option<(Query, String)>>> =
-    Lazy::new(|| tokio::sync::Mutex::new(None));
+static CACHED_QUERY: LazyLock<tokio::sync::Mutex<Option<(Query, String)>>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(None));
 
 pub struct Query {
     address: Ipv4Addr,
@@ -354,7 +352,7 @@ impl Query {
             .map_err(|e| LauncherError::Parse(format!("Failed to read dark banner URL: {}", e)))?;
         data.dark_banner_url = helpers::decode_buffer(dark_banner_url_buf).0;
 
-        if packet.remaining() > 4 {
+        if packet.get_ref().len().saturating_sub(packet.position() as usize) > 4 {
             let logo_url_len = packet.read_u32::<LittleEndian>().map_err(|e| {
                 LauncherError::Parse(format!("Failed to read logo URL length: {}", e))
             })?;
@@ -363,7 +361,9 @@ impl Query {
                     "Logo URL length exceeds maximum".to_string(),
                 ));
             }
-            if packet.remaining() >= logo_url_len as usize {
+            if packet.get_ref().len().saturating_sub(packet.position() as usize)
+                >= logo_url_len as usize
+            {
                 let mut logo_url_buf = vec![0u8; logo_url_len as usize];
                 packet
                     .read_exact(&mut logo_url_buf)

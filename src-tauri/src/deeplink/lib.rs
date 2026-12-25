@@ -1,12 +1,11 @@
 use std::io::{/*ErrorKind, */ Result};
-
-use once_cell::sync::OnceCell;
+use std::sync::OnceLock;
 
 #[cfg(target_os = "windows")]
 #[path = "windows.rs"]
 mod platform_impl;
 
-static ID: OnceCell<String> = OnceCell::new();
+static ID: OnceLock<String> = OnceLock::new();
 
 /// This function is meant for use-cases where the default [`prepare()`] function can't be used.
 ///
