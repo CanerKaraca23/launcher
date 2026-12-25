@@ -51,7 +51,7 @@ windows-sys = { version = "0.101", features = [
 ] }
 winreg = "0.56"
 dll-syringe = "0.18"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_System_Console",
     "Win32_Foundation",
     "Win32_UI",
