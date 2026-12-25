@@ -8,6 +8,8 @@ import {
 import * as Animatable from "react-native-animatable";
 import Icon from "../../components/Icon";
 import StaticModal from "../../components/StaticModal";
+import Dialog from "../Legacy/Dialog";
+import { LegacyAction, LegacyActions, LegacyText } from "../Legacy/Controls";
 import Text from "../../components/Text";
 import { images } from "../../constants/images";
 import { useMessageBox } from "../../states/messageModal";
@@ -18,7 +20,7 @@ import { Log } from "../../utils/logger";
 const MessageBox = memo(() => {
   const { args, visible, hideMessageBox } = useMessageBox();
   const { height, width } = useWindowDimensions();
-  const { theme } = useTheme();
+  const { theme, isLegacy } = useTheme();
   const modalRef = useRef<Animatable.View>(null);
   const hasShownRef = useRef(false);
 
@@ -88,8 +90,26 @@ const MessageBox = memo(() => {
     return null;
   }
 
+  if (isLegacy)
+    return (
+      <Dialog title={args.title} onClose={handleClose} priority>
+        <LegacyText style={{ marginVertical: 11 }}>
+          {args.description}
+        </LegacyText>
+        <LegacyActions>
+          {args.buttons.map((button, index) => (
+            <LegacyAction
+              key={index}
+              label={button.title}
+              onPress={() => handleButtonPress(button)}
+            />
+          ))}
+        </LegacyActions>
+      </Dialog>
+    );
+
   return (
-    <StaticModal onDismiss={handleClose}>
+    <StaticModal label={args.title} onDismiss={handleClose}>
       <Animatable.View
         ref={modalRef}
         animation="zoomInUp"

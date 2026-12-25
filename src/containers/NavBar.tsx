@@ -1,9 +1,10 @@
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next"; // ✅ use this instead
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Icon from "../components/Icon";
 import TabBar from "../components/TabBar";
 import { images } from "../constants/images";
+import { useRecentNicknames } from "../hooks/useRecentNicknames";
 import { useGenericTempState } from "../states/genericStates";
 import { useSettings } from "../states/settings";
 import { useTheme } from "../states/theme";
@@ -16,27 +17,8 @@ const NavBar = memo(() => {
   const { nickName, setNickName, recentNicknames } = useSettings();
   const { setListType, listType } = useGenericTempState();
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const openDropdown = useCallback(() => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    setDropdownOpen(true);
-  }, []);
-
-  const closeDropdown = useCallback(() => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setDropdownOpen(false), 150);
-  }, []);
-
-  const handleRecentNicknamePress = useCallback(
-    (name: string) => {
-      setNickName(name);
-      if (hideTimer.current) clearTimeout(hideTimer.current);
-      setDropdownOpen(false);
-    },
-    [setNickName]
-  );
+  const { dropdownOpen, openDropdown, closeDropdown, selectNickname } =
+    useRecentNicknames(setNickName);
 
   const tabList = useMemo(
     () => [
@@ -133,7 +115,7 @@ const NavBar = memo(() => {
                 {recentNicknames.map((name) => (
                   <Pressable
                     key={name}
-                    onPress={() => handleRecentNicknamePress(name)}
+                    onPress={() => selectNickname(name)}
                     style={styles.dropdownItem}
                   >
                     <Text

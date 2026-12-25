@@ -30,3 +30,25 @@ export const lightThemeColors: ThemeColors = {
   textInputBackgroundColor: "#F3F6FC",
   serverListItemBackgroundColor: "#E9ECF2",
 };
+
+export const legacyLightColors: ThemeColors = {
+  primary: "#1761A3",
+  secondary: "#F0F0F0",
+  textPrimary: "#181B20",
+  textSecondary: "#414A56",
+  textPlaceholder: "#586372",
+  itemBackgroundColor: "#E5E8ED",
+  textInputBackgroundColor: "#FFFFFF",
+  serverListItemBackgroundColor: "#EFEFEF",
+};
+
+export const legacyDarkColors: ThemeColors = {
+  primary: "#245B9A",
+  secondary: "#252A31",
+  textPrimary: "#F0F3F7",
+  textSecondary: "#BFCADA",
+  textPlaceholder: "#AAB5C4",
+  itemBackgroundColor: "#333C48",
+  textInputBackgroundColor: "#191E24",
+  serverListItemBackgroundColor: "#282F37",
+};

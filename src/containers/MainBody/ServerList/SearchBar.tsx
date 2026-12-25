@@ -1,5 +1,5 @@
 import { t } from "i18next";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useMemo } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -20,10 +20,6 @@ import { usePersistentServers, useServers } from "../../../states/servers";
 import { useTheme } from "../../../states/theme";
 import { sc } from "../../../utils/sizeScaler";
 import { Log } from "../../../utils/logger";
-
-interface SearchBarProps {
-  onChange: (query: string) => void;
-}
 
 interface ActionIconProps {
   icon: string;
@@ -67,11 +63,16 @@ const ActionIcon = memo<ActionIconProps>(
   }
 );
 
-const SearchBar = memo<SearchBarProps>(({ onChange }) => {
+const SearchBar = memo(() => {
   const { theme, themeType } = useTheme();
   const { listType } = useGenericTempState();
-  const [searchQuery, setSearchQuery] = useState("");
-  const { filterMenu, showFilterMenu, searchData } = useGenericTempState();
+  const { filterMenu, showFilterMenu, searchData, setSearchData } =
+    useGenericTempState();
+  const searchQuery = searchData.query;
+  const setSearchQuery = useCallback(
+    (value: string) => setSearchData("query", value),
+    [setSearchData]
+  );
   const { sideLists, showSideLists } = useGenericPersistentState();
   const { selected } = useServers();
   const {
@@ -88,6 +89,7 @@ const SearchBar = memo<SearchBarProps>(({ onChange }) => {
     return (
       searchData.languages.length > 0 ||
       searchData.nonEmpty ||
+      searchData.notFull ||
       searchData.ompOnly ||
       searchData.unpassworded ||
       searchData.sortMode !== "none" ||
@@ -103,10 +105,6 @@ const SearchBar = memo<SearchBarProps>(({ onChange }) => {
       (fav) => fav.ip === selected.ip && fav.port === selected.port
     );
   }, [selected, favorites]);
-
-  useEffect(() => {
-    onChange(searchQuery);
-  }, [onChange, searchQuery]);
 
   const playSelectedServer = useCallback(() => {
     if (!selected) return;
@@ -135,7 +133,7 @@ const SearchBar = memo<SearchBarProps>(({ onChange }) => {
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery("");
-  }, []);
+  }, [setSearchQuery]);
 
   const handleFilterToggle = useCallback(() => {
     showFilterMenu(!filterMenu);

@@ -1,3 +1,5 @@
+import { LegacyButton, LegacyIcon, LegacyText } from "./Legacy/Controls";
+import { LegacyView, legacyColor as color, webStyle } from "./Legacy/styles";
 import { invoke } from "@tauri-apps/api";
 import { appWindow } from "@tauri-apps/api/window";
 import { useTranslation } from "react-i18next";
@@ -130,7 +132,7 @@ const CustomWindowTitleBarButtons = memo<CustomButtonProps>(
 
 const WindowTitleBar = memo(() => {
   const { t, i18n } = useTranslation();
-  const { theme, themeType, setTheme } = useTheme();
+  const { theme, themeType, setTheme, isLegacy } = useTheme();
   const { show: showSettings } = useSettingsModal();
 
   const containerStyles = useMemo(
@@ -247,6 +249,41 @@ const WindowTitleBar = memo(() => {
     };
   }, [t, i18n.language]);
 
+  if (isLegacy) {
+    return (
+      <LegacyView
+        role="banner"
+        dataSet={{ tauriDragRegion: "" }}
+        style={legacyCaption.bar}
+      >
+        <View pointerEvents="none">
+          <LegacyIcon src={images.icons.omp} size={18} />
+        </View>
+        <LegacyText style={legacyCaption.title}>Open Multiplayer</LegacyText>
+        {[
+          { label: buttonTitles.minimize, glyph: "−", run: handleMinimize },
+          { label: buttonTitles.maximize, glyph: "□", run: handleMaximize },
+          { label: buttonTitles.close, glyph: "×", run: handleClose },
+        ].map(({ label, glyph, run }) => (
+          <LegacyButton
+            key={glyph}
+            title={label}
+            aria-label={label}
+            style={captionButton}
+            hoverStyle={
+              glyph === "×"
+                ? { backgroundColor: "#a12e48", color: "#fff" }
+                : undefined
+            }
+            onClick={run}
+          >
+            {glyph}
+          </LegacyButton>
+        ))}
+      </LegacyView>
+    );
+  }
+
   return (
     // @ts-ignore
     <View style={containerStyles.main}>
@@ -336,3 +373,32 @@ CustomWindowTitleBarButtons.displayName = "CustomWindowTitleBarButtons";
 WindowTitleBar.displayName = "WindowTitleBar";
 
 export default WindowTitleBar;
+
+const captionButton = {
+  flex: "0 0 29px",
+  height: "100%",
+  border: 0,
+  backgroundColor: "transparent",
+  fontSize: 11,
+  marginInlineStart: -8,
+};
+
+const legacyCaption = StyleSheet.create({
+  bar: webStyle({
+    height: 30,
+    flex: "0 0 30px",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingInlineStart: 10,
+    backgroundColor: color.caption,
+    borderBottom: `1px solid ${color.edge}`,
+    userSelect: "none",
+  }),
+  title: webStyle({
+    fontSize: 12,
+    fontWeight: 650,
+    pointerEvents: "none",
+    flex: 1,
+  }),
+});

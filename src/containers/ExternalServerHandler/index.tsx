@@ -10,6 +10,8 @@ import {
 } from "react-native";
 import Icon from "../../components/Icon";
 import StaticModal from "../../components/StaticModal";
+import Dialog from "../Legacy/Dialog";
+import { LegacyAction, LegacyActions, LegacyText } from "../Legacy/Controls";
 import Text from "../../components/Text";
 import { images } from "../../constants/images";
 import { usePersistentServers } from "../../states/servers";
@@ -28,7 +30,7 @@ const ExternalServerHandler = () => {
   const [visible, showModal] = useState(false);
   const { nickName, gtasaPath } = useSettings();
   const { height, width } = useWindowDimensions();
-  const { theme } = useTheme();
+  const { theme, isLegacy } = useTheme();
   const [serverAddress, setServerAddress] = useState("");
   const { addToFavorites } = usePersistentServers();
 
@@ -178,8 +180,26 @@ const ExternalServerHandler = () => {
     return null;
   }
 
+  if (isLegacy)
+    return (
+      <Dialog
+        title={t("add_or_play_external_server")}
+        onClose={() => showModal(false)}
+      >
+        <LegacyText style={{ marginVertical: 11 }}>{serverAddress}</LegacyText>
+        <LegacyActions>
+          <LegacyAction label={t("cancel")} onPress={() => showModal(false)} />
+          <LegacyAction label={t("add")} onPress={addServer} />
+          <LegacyAction label={t("play")} primary onPress={joinServer} />
+        </LegacyActions>
+      </Dialog>
+    );
+
   return (
-    <StaticModal onDismiss={() => showModal(false)}>
+    <StaticModal
+      label={t("add_or_play_external_server")}
+      onDismiss={() => showModal(false)}
+    >
       <View style={[styles.container, dynamicStyles.container]}>
         <View style={styles.titleContainer}>
           <Text color={theme.textPrimary} size={4} bold>

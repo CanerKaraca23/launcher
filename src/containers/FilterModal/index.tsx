@@ -1,6 +1,7 @@
 import { t } from "i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import CheckBox from "../../components/CheckBox";
+import ModalBackdrop from "../../components/ModalBackdrop";
 import Text from "../../components/Text";
 import { useGenericTempState } from "../../states/genericStates";
 import { useTheme } from "../../states/theme";
@@ -9,11 +10,13 @@ import { sc } from "../../utils/sizeScaler";
 
 const FiltersModal = () => {
   const { theme, themeType } = useTheme();
-  const { showFilterMenu, searchData, setSearchData } = useGenericTempState();
-  const { ompOnly, nonEmpty, unpassworded, languages } = searchData;
+  const { showFilterMenu, searchData, setSearchData, clearFilters } =
+    useGenericTempState();
+  const { ompOnly, nonEmpty, unpassworded, notFull, languages } = searchData;
 
   return (
     <View style={styles.overlay}>
+      <ModalBackdrop />
       <Pressable
         style={styles.backdrop}
         onPress={() => showFilterMenu(false)}
@@ -51,6 +54,20 @@ const FiltersModal = () => {
             </Text>
           </Pressable>
         </View>
+        <Pressable
+          style={styles.filterOptionSecondary}
+          onPress={() => setSearchData("notFull", !notFull)}
+        >
+          <CheckBox value={notFull} style={styles.checkbox} />
+          <Text size={2} color={theme.textPrimary}>
+            {t("filter_not_full_servers")}
+          </Text>
+        </Pressable>
+        <Pressable style={styles.filterOptionSecondary} onPress={clearFilters}>
+          <Text size={2} color={theme.textPrimary}>
+            {t("clear_server_filters")}
+          </Text>
+        </Pressable>
         <View style={styles.languageSection}>
           <Text semibold size={2} color={theme.textPrimary}>
             {t("settings_lang_tab_title")}:

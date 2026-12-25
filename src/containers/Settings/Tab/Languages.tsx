@@ -9,7 +9,7 @@ import { sc } from "../../../utils/sizeScaler";
 
 const Appearance = () => {
   const { language, setLanguage } = useGenericPersistentState();
-  const { theme, themeType } = useTheme();
+  const { theme, themeType, isLegacy } = useTheme();
   const { hide: hideSettings } = useSettingsModal();
   const languages = Object.entries(getLanguages());
 
@@ -25,7 +25,8 @@ const Appearance = () => {
     >
       <View
         style={{
-          height: "100%",
+          height: isLegacy ? undefined : "100%",
+          maxHeight: isLegacy ? 220 : undefined,
           width: "100%",
           borderRadius: sc(10),
           marginTop: sc(10),

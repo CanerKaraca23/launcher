@@ -10,6 +10,21 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import Dialog from "../Legacy/Dialog";
+import {
+  LegacyAction,
+  LegacyActions,
+  LegacyButton,
+  LegacyField,
+  LegacyIcon,
+  LegacyNickname,
+  LegacyText,
+  LegacyTextInput,
+  legacyInput,
+} from "../Legacy/Controls";
+import { legacyColor as color, legacyInputStyle } from "../Legacy/styles";
+import { useRecentNicknames } from "../../hooks/useRecentNicknames";
+import { Details } from "../Legacy/Inspector";
 import DropdownList from "../../components/DropdownList";
 import FeatureDisabledOverlay from "../../components/FeatureDisabledOverlay";
 import Icon from "../../components/Icon";
@@ -41,7 +56,7 @@ const JoinServerPrompt = () => {
   } = usePersistentServers();
   const { updateServer } = useServers();
   const { height, width } = useWindowDimensions();
-  const { theme, themeType } = useTheme();
+  const { theme, themeType, isLegacy } = useTheme();
   const [password, setPassword] = useState("");
   const [detectedVersion, setDetectedVersion] = useState<{
     key: string;
@@ -49,8 +64,6 @@ const JoinServerPrompt = () => {
   }>();
   const versionRequest = useRef(0);
   const [perServerNickname, setPerServerNickname] = useState("");
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { nickName, gtasaPath, recentNicknames } = useSettings();
 
   const settings = useMemo(() => {
@@ -113,7 +126,7 @@ const JoinServerPrompt = () => {
       }
     }
     return "";
-  }, [server]);
+  }, [server, themeType]);
 
   const logoUrl = useMemo(() => {
     if (server && server.omp) {
@@ -203,31 +216,8 @@ const JoinServerPrompt = () => {
     [server, settings, setServerSettings]
   );
 
-  const openDropdown = useCallback(() => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    setDropdownOpen(true);
-  }, []);
-
-  const closeDropdown = useCallback(() => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setDropdownOpen(false), 150);
-  }, []);
-
-  const handleRecentNicknamePress = useCallback(
-    (name: string) => {
-      setPerServerNickname(name);
-      if (server) {
-        if (settings) {
-          setServerSettings(server, name, settings.sampVersion);
-        } else {
-          setServerSettings(server, name, undefined);
-        }
-      }
-      if (hideTimer.current) clearTimeout(hideTimer.current);
-      setDropdownOpen(false);
-    },
-    [server, settings, setServerSettings]
-  );
+  const { dropdownOpen, openDropdown, closeDropdown, selectNickname } =
+    useRecentNicknames(handleNicknameChange);
 
   const handleConnect = useCallback(() => {
     if (server && selectedVersion) {
@@ -282,8 +272,111 @@ const JoinServerPrompt = () => {
     return null;
   }
 
+  if (isLegacy && server) {
+    const previewBanner =
+      bannerUrl ||
+      (themeType === "dark" ? server.omp?.bannerLight : server.omp?.bannerDark);
+    return (
+      <Dialog title={t("legacy_properties")} onClose={() => showPrompt(false)}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleConnect();
+          }}
+        >
+          <View style={legacyProperties.card}>
+            <View style={legacyProperties.heading}>
+              {logoUrl && <LegacyIcon src={logoUrl} size={18} />}
+              <LegacyText
+                role="heading"
+                aria-level={3}
+                style={legacyProperties.hostname}
+              >
+                {server.hostname}
+              </LegacyText>
+            </View>
+            {previewBanner && (
+              <img
+                style={legacyPropertiesBanner}
+                src={previewBanner}
+                alt=""
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
+            )}
+            <Details server={server} showWebsite />
+          </View>
+          {server.hasPassword && (
+            <LegacyField label={t("server_join_prompt_enter_password")}>
+              <LegacyTextInput
+                dataSet={{ initialFocus: "" }}
+                secureTextEntry
+                style={legacyInput}
+                value={password}
+                onChangeText={setPassword}
+              />
+            </LegacyField>
+          )}
+          <View style={legacyProperties.nickname}>
+            <label htmlFor="legacy-server-nickname">{t("nickname")}</label>
+            <LegacyNickname
+              id="legacy-server-nickname"
+              initialFocus={!server.hasPassword}
+              value={perServerNickname}
+              placeholder={nickName}
+              onChange={handleNicknameChange}
+              onFocus={openDropdown}
+              onBlur={closeDropdown}
+              suggestions={dropdownOpen ? recentNicknames : []}
+              onSelect={selectNickname}
+            />
+          </View>
+          <LegacyField label={t("samp_version")}>
+            <select
+              style={legacyInputStyle}
+              value={selectedVersion ?? ""}
+              onChange={(event) =>
+                handleVersionChange(
+                  getSampVersionName(event.target.value as SAMPDLLVersions)
+                )
+              }
+            >
+              {!selectedVersion && (
+                <option value="" disabled>
+                  …
+                </option>
+              )}
+              {getSampVersions().map((version) => (
+                <option key={version} value={version}>
+                  {getSampVersionName(version)}
+                </option>
+              ))}
+            </select>
+          </LegacyField>
+          <LegacyActions>
+            <LegacyAction
+              label={t("cancel")}
+              onPress={() => showPrompt(false)}
+            />
+            <LegacyAction
+              label={t("legacy_save")}
+              onPress={() => showPrompt(false)}
+            />
+            <LegacyButton type="submit" primary disabled={!selectedVersion}>
+              {t("connect")}
+            </LegacyButton>
+          </LegacyActions>
+        </form>
+      </Dialog>
+    );
+  }
+
   return (
-    <StaticModal onDismiss={() => showPrompt(false)}>
+    <StaticModal
+      label={t("legacy_properties")}
+      onDismiss={() => showPrompt(false)}
+    >
       <View style={[styles.container, dynamicStyles.container]}>
         {bigView ? (
           <View style={[styles.bannerContainer, dynamicStyles.bannerContainer]}>
@@ -390,7 +483,7 @@ const JoinServerPrompt = () => {
                   {recentNicknames.map((name) => (
                     <Pressable
                       key={name}
-                      onPress={() => handleRecentNicknamePress(name)}
+                      onPress={() => selectNickname(name)}
                       style={styles.dropdownItem}
                     >
                       <Text
@@ -596,3 +689,30 @@ const styles = StyleSheet.create({
 });
 
 export default JoinServerPrompt;
+
+const legacyPropertiesBanner = {
+  width: "100%",
+  maxHeight: 64,
+  objectFit: "cover",
+  marginBottom: 7,
+  borderRadius: 2,
+} as const;
+
+const legacyProperties = StyleSheet.create({
+  card: {
+    marginBottom: 9,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: color.edge,
+    borderRadius: 3,
+    backgroundColor: color.panel,
+  },
+  heading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  hostname: { flexShrink: 1, fontSize: 14, fontWeight: "bold" },
+  nickname: { gap: 5, marginBottom: 10, zIndex: 2 },
+});

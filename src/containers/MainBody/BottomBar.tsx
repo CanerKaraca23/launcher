@@ -1,4 +1,4 @@
-import { Clipboard } from "@react-native-clipboard/clipboard/dist/Clipboard.web";
+import { copyServerAddress } from "../../utils/serverInfo";
 import { shell } from "@tauri-apps/api";
 import { t } from "i18next";
 import { useMemo } from "react";
@@ -120,9 +120,7 @@ const BottomBar = () => {
               text={`${server.ip}:${server.port}`}
               buttonText={t("copy")}
               buttonColor={theme.primary}
-              buttonOnPress={() =>
-                Clipboard.setString(`${server.ip}:${server.port}`)
-              }
+              buttonOnPress={() => copyServerAddress(server)}
             />
           </View>
           <PropInfo

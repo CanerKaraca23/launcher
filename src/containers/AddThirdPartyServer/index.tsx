@@ -1,6 +1,6 @@
 import { clipboard } from "@tauri-apps/api";
 import { t } from "i18next";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -14,8 +14,18 @@ import Text from "../../components/Text";
 import { images } from "../../constants/images";
 import { useAddThirdPartyServerModal } from "../../states/addThirdPartyServerModal";
 import { usePersistentServers } from "../../states/servers";
+import Dialog from "../Legacy/Dialog";
+import {
+  LegacyAction,
+  LegacyActions,
+  LegacyButton,
+  LegacyField,
+  LegacyTextInput,
+  legacyInput,
+} from "../Legacy/Controls";
 import { useTheme } from "../../states/theme";
 import { sc } from "../../utils/sizeScaler";
+import { Log } from "../../utils/logger";
 import { Server } from "../../utils/types";
 import {
   isValidDomain,
@@ -25,19 +35,34 @@ import {
 const AddThirdPartyServerModal = () => {
   const { visible, showAddThirdPartyServer } = useAddThirdPartyServerModal();
   const { height, width } = useWindowDimensions();
-  const { theme } = useTheme();
+  const { theme, isLegacy } = useTheme();
+  const editVersion = useRef(0);
   const [serverAddress, setServerAddress] = useState("");
   const { addToFavorites } = usePersistentServers();
 
   useEffect(() => {
-    if (visible) {
-      clipboard.readText().then((text) => {
-        if (text) {
+    if (!visible) return;
+    let active = true;
+    const requestVersion = editVersion.current;
+    clipboard
+      .readText()
+      .then((text) => {
+        if (active && text && editVersion.current === requestVersion) {
           setServerAddress(text);
         }
-      });
-    }
+      })
+      .catch((error) =>
+        Log.debug("Unable to read server address from clipboard", error)
+      );
+    return () => {
+      active = false;
+    };
   }, [visible]);
+
+  function handleAddressChange(value: string) {
+    editVersion.current++;
+    setServerAddress(value);
+  }
 
   const addServer = useCallback(() => {
     const serverInfo: Server = {
@@ -102,8 +127,45 @@ const AddThirdPartyServerModal = () => {
     return null;
   }
 
+  if (isLegacy)
+    return (
+      <Dialog
+        title={t("legacy_add_server")}
+        onClose={() => showAddThirdPartyServer(false)}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            addServer();
+          }}
+        >
+          <LegacyField label={t("legacy_server_address")}>
+            <LegacyTextInput
+              dataSet={{ initialFocus: "" }}
+              style={legacyInput}
+              value={serverAddress}
+              placeholder="127.0.0.1:7777"
+              onChangeText={handleAddressChange}
+            />
+          </LegacyField>
+          <LegacyActions>
+            <LegacyAction
+              label={t("cancel")}
+              onPress={() => showAddThirdPartyServer(false)}
+            />
+            <LegacyButton type="submit" primary>
+              {t("add")}
+            </LegacyButton>
+          </LegacyActions>
+        </form>
+      </Dialog>
+    );
+
   return (
-    <StaticModal onDismiss={() => showAddThirdPartyServer(false)}>
+    <StaticModal
+      label={t("legacy_add_server")}
+      onDismiss={() => showAddThirdPartyServer(false)}
+    >
       <View style={[styles.container, dynamicStyles.container]}>
         <Icon image={images.icons.favorite} size={30} />
         <View style={styles.descriptionContainer}>
@@ -119,7 +181,7 @@ const AddThirdPartyServerModal = () => {
           placeholderTextColor={theme.textPlaceholder}
           value={serverAddress}
           onSubmitEditing={addServer}
-          onChangeText={setServerAddress}
+          onChangeText={handleAddressChange}
           style={[styles.textInput, dynamicStyles.textInput]}
         />
         <TouchableOpacity

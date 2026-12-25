@@ -1,5 +1,5 @@
 import { t } from "i18next";
-import { memo, useRef } from "react";
+import { memo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Icon from "../../../components/Icon";
 import Text from "../../../components/Text";
@@ -8,6 +8,18 @@ import { useDraggableItem } from "../../../hooks/draggable";
 import { useContextMenu } from "../../../states/contextMenu";
 import { useJoinServerPrompt } from "../../../states/joinServerPrompt";
 import { useTheme } from "../../../states/theme";
+import { legacyIcons } from "../../Legacy/icons";
+import { LegacyIcon, LegacyText, LegacyTooltip } from "../../Legacy/Controls";
+import {
+  LegacyView,
+  legacyColor as color,
+  webStyle,
+} from "../../Legacy/styles";
+import {
+  LEGACY_ROW_HEIGHT,
+  legacyGridCell,
+  legacyGridRow,
+} from "../../Legacy/gridStyles";
 import { PING_TIMEOUT_VALUE } from "../../../utils/query";
 import { sc } from "../../../utils/sizeScaler";
 import { Server } from "../../../utils/types";
@@ -23,8 +35,9 @@ interface IProps {
 
 const ServerItem = memo((props: IProps) => {
   const { server, index, isDraggable = false, isBeingDragged = false } = props;
-  const { theme, themeType } = useTheme();
+  const { theme, themeType, isLegacy } = useTheme();
   const lastPressTime = useRef(0);
+  const [hovered, setHovered] = useState(false);
   const { showPrompt, setServer } = useJoinServerPrompt();
   const { show: showContextMenu } = useContextMenu();
 
@@ -84,6 +97,107 @@ const ServerItem = memo((props: IProps) => {
     server.ping,
     theme.itemBackgroundColor
   );
+
+  if (isLegacy) {
+    const hostname = server.hostname || `${server.ip}:${server.port}`;
+    const selected = !!props.isSelected;
+    const cellStyle = [
+      legacyGridCell,
+      selected && legacyItemStyles.selectedBorder,
+    ];
+    const labelStyle = selected && legacyItemStyles.selectedText;
+    const valueCell = (
+      value: string | number,
+      title?: string,
+      last = false
+    ) => (
+      <LegacyView
+        role="gridcell"
+        style={[...cellStyle, last && legacyItemStyles.lastCell]}
+      >
+        <LegacyTooltip title={title}>
+          <LegacyText
+            numberOfLines={1}
+            style={[legacyItemStyles.value, labelStyle]}
+          >
+            {value}
+          </LegacyText>
+        </LegacyTooltip>
+      </LegacyView>
+    );
+
+    return (
+      <LegacyView
+        ref={setNodeRef}
+        {...(isDraggable ? attributes : {})}
+        {...(isDraggable ? listeners : {})}
+        role="row"
+        aria-selected={selected}
+        tabIndex={isDraggable ? 0 : -1}
+        dataSet={{ legacyServerRow: "", legacySelected: String(selected) }}
+        style={[
+          legacyGridRow,
+          webStyle(style ?? {}),
+          {
+            height: LEGACY_ROW_HEIGHT,
+            backgroundColor: selected
+              ? color.selection
+              : hovered
+                ? color.hover
+                : index % 2
+                  ? color.stripe
+                  : color.field,
+            opacity: isDragging ? 0.7 : 1,
+            zIndex: isDragging ? 1 : undefined,
+          },
+        ]}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onClick={onPress}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showContextMenu({ x: event.clientX, y: event.clientY }, server);
+        }}
+      >
+        <LegacyView
+          role="gridcell"
+          accessibilityLabel={statusInfo.title}
+          style={[...cellStyle, legacyItemStyles.lock]}
+        >
+          <LegacyTooltip title={statusInfo.title}>
+            <LegacyIcon
+              src={
+                server.hasPassword ? legacyIcons.locked : legacyIcons.unlocked
+              }
+              size={16}
+            />
+          </LegacyTooltip>
+        </LegacyView>
+        <LegacyView
+          role="gridcell"
+          style={[...cellStyle, legacyItemStyles.name]}
+        >
+          {server.usingOmp && <LegacyIcon src={images.icons.omp} size={12} />}
+          <LegacyTooltip title={hostname}>
+            <LegacyText
+              numberOfLines={1}
+              style={[legacyItemStyles.hostname, labelStyle]}
+            >
+              {hostname}
+            </LegacyText>
+          </LegacyTooltip>
+        </LegacyView>
+        {valueCell(`${server.playerCount}/${server.maxPlayers}`)}
+        {valueCell(
+          server.ping > 0 && server.ping < PING_TIMEOUT_VALUE
+            ? server.ping
+            : "—"
+        )}
+        {valueCell(server.gameMode, server.gameMode)}
+        {valueCell(server.language, server.language, true)}
+      </LegacyView>
+    );
+  }
 
   return (
     <div
@@ -291,3 +405,18 @@ const styles = StyleSheet.create({
 });
 
 export default ServerItem;
+
+const legacyItemStyles = StyleSheet.create({
+  name: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: 5,
+  },
+  hostname: { flexShrink: 1, minWidth: 0, textAlign: "left" },
+  lock: { alignItems: "center" },
+  lastCell: { borderEndWidth: 0 },
+  selectedBorder: { borderEndColor: "#ffffff24" },
+  selectedText: { color: "white" },
+  value: { textAlign: "left" },
+});

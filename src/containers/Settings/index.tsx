@@ -20,18 +20,22 @@ import { sc } from "../../utils/sizeScaler";
 import Advanced from "./Tab/Advanced";
 import General from "./Tab/General";
 import Languages from "./Tab/Languages";
+import Themes from "./Tab/Themes";
+import Dialog from "../Legacy/Dialog";
+import { LegacyButton } from "../Legacy/Controls";
+import { legacyColor as color } from "../Legacy/styles";
 import i18n from "../../locales";
 
 const MODAL_WIDTH = 500;
 const MODAL_HEIGHT = 300;
 const TITLEBAR_HEIGHT = 25;
 
-type TabType = "general" | "languages" | "advanced";
+type TabType = "general" | "languages" | "themes" | "advanced";
 
 const SettingsModal = () => {
   const { height, width } = useWindowDimensions();
   const { nativeAppVersion, version } = useAppState();
-  const { theme } = useTheme();
+  const { theme, isLegacy } = useTheme();
   const { hide, visible } = useSettingsModal();
   const [selectedTab, setSelectedTab] = useState<TabType>("general");
   const { language } = useGenericPersistentState();
@@ -40,6 +44,7 @@ const SettingsModal = () => {
     () => [
       { label: t("settings_general_tab_title"), type: "general" },
       { label: t("settings_lang_tab_title"), type: "languages" },
+      { label: t("settings_themes_tab_title"), type: "themes" },
       { label: t("settings_advanced_tab_title"), type: "advanced" },
     ],
     [t, i18n.language]
@@ -49,6 +54,7 @@ const SettingsModal = () => {
     () => ({
       general: <General />,
       languages: <Languages />,
+      themes: <Themes />,
       advanced: <Advanced />,
     }),
     []
@@ -74,16 +80,71 @@ const SettingsModal = () => {
     return null;
   }
 
+  const footer = (
+    <View style={styles.appInfoContainer}>
+      <Text size={2} color={theme.textPrimary}>
+        {t("settings_credits_made_by")}{" "}
+        <Text size={2} onPress={handleOpenMpPress} color={theme.primary}>
+          open.mp
+        </Text>{" "}
+        |{" "}
+        <Text size={2} onPress={handleGithubPress} color={theme.primary}>
+          {t("settings_credits_view_source_on_github")}
+        </Text>{" "}
+        | v{nativeAppVersion} (Build {version})
+      </Text>
+    </View>
+  );
+
+  if (isLegacy)
+    return (
+      <Dialog title={t("settings")} onClose={handleDismiss} wide>
+        <View style={legacySettings.tabs} accessibilityLabel={t("settings")}>
+          {tabs.map(({ type, label }) => {
+            const selected = selectedTab === type;
+            return (
+              <LegacyButton
+                key={type}
+                aria-pressed={selected}
+                data-legacy-selected={selected}
+                style={{
+                  padding: "5px 8px",
+                  minHeight: 0,
+                  backgroundColor: selected ? color.accent : color.panel,
+                  color: selected ? "white" : color.text,
+                }}
+                hoverStyle={{}}
+                onClick={() => handleTabChange(type as TabType)}
+              >
+                {label}
+              </LegacyButton>
+            );
+          })}
+        </View>
+        <View style={legacySettings.content}>{tabComponents[selectedTab]}</View>
+        {footer}
+      </Dialog>
+    );
+
+  const modalWidth = Math.min(MODAL_WIDTH, width - 18);
+  const modalHeight = Math.min(
+    selectedTab === "themes" ? 315 : MODAL_HEIGHT,
+    height - 90
+  );
   return (
-    <StaticModal onDismiss={handleDismiss} key={"settings-" + language}>
+    <StaticModal
+      onDismiss={handleDismiss}
+      key={"settings-" + language}
+      label={t("settings")}
+    >
       <View
         style={[
           styles.container,
           {
-            top: height / 2 - MODAL_HEIGHT / 2 - TITLEBAR_HEIGHT,
-            left: width / 2 - MODAL_WIDTH / 2,
-            height: MODAL_HEIGHT,
-            width: MODAL_WIDTH,
+            top: height / 2 - modalHeight / 2 - TITLEBAR_HEIGHT,
+            left: width / 2 - modalWidth / 2,
+            height: modalHeight,
+            width: modalWidth,
             backgroundColor: theme.secondary,
           },
         ]}
@@ -95,19 +156,7 @@ const SettingsModal = () => {
           style={styles.tabBar}
         />
         {tabComponents[selectedTab]}
-        <View style={styles.appInfoContainer}>
-          <Text size={2} color={theme.textPrimary}>
-            {t("settings_credits_made_by")}{" "}
-            <Text size={2} onPress={handleOpenMpPress} color={theme.primary}>
-              open.mp
-            </Text>{" "}
-            |{" "}
-            <Text size={2} onPress={handleGithubPress} color={theme.primary}>
-              {t("settings_credits_view_source_on_github")}
-            </Text>{" "}
-            | v{nativeAppVersion} (Build {version})
-          </Text>
-        </View>
+        {footer}
         <TouchableOpacity style={styles.closeButton} onPress={handleDismiss}>
           <Icon
             image={images.icons.close}
@@ -153,3 +202,15 @@ const styles = StyleSheet.create({
 });
 
 export default SettingsModal;
+
+const legacySettings = StyleSheet.create({
+  tabs: {
+    flexDirection: "row",
+    gap: 4,
+    flexWrap: "wrap",
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: color.edge,
+  },
+  content: { minHeight: 228 },
+});
