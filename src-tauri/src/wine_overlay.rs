@@ -10,17 +10,17 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use once_cell::sync::Lazy;
 use tauri::{Window, WindowEvent};
 use webview2_com::{
     CapturePreviewCompletedHandler,
     Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+        ICoreWebView2, ICoreWebView2_Vtbl, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
     },
 };
+use windows::core::Interface;
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_WICPixelFormat32bppBGRA, IWICImagingFactory,
     WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
@@ -81,8 +81,8 @@ impl OverlayState {
     }
 }
 
-static OVERLAYS: Lazy<Mutex<HashMap<String, Arc<OverlayState>>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static OVERLAYS: LazyLock<Mutex<HashMap<String, Arc<OverlayState>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn overlay_state(label: &str) -> Option<Arc<OverlayState>> {
     OVERLAYS
@@ -401,11 +401,18 @@ fn capture_next(mut capture: Box<Capture>) {
             Ok(())
         }));
         state.capturing.store(true, Ordering::SeqCst);
-        if let Err(e) = webview.CapturePreview(
+        // Call `CapturePreview` via `ICoreWebView2`'s COM vtable directly so `windows`
+        // can upgrade independently of `webview2-com`'s `windows` version.
+        let webview_ptr: *mut std::ffi::c_void = std::mem::transmute_copy(&webview);
+        let vtbl = *(webview_ptr as *const *const ICoreWebView2_Vtbl);
+        let handler_ptr: *mut std::ffi::c_void = std::mem::transmute_copy(&handler);
+        let hr = ((*vtbl).CapturePreview)(
+            webview_ptr,
             COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
-            &stream,
-            &handler,
-        ) {
+            stream.as_raw(),
+            handler_ptr,
+        );
+        if let Err(e) = windows::core::HRESULT(hr.0).ok() {
             state.capturing.store(false, Ordering::SeqCst);
             log::warn!(
                 "[wine_overlay] CapturePreview failed, overlay frames stop: {}",
@@ -428,8 +435,8 @@ unsafe impl Send for FrameBlock {}
 // block once and keeps reading it, and under Wine the name of a block goes
 // away with the last handle, even while the game still has it mapped. A block
 // per overlay would leave the game reading a dead block after a reopen.
-static FRAME_BLOCKS: Lazy<Mutex<HashMap<u32, Arc<Mutex<FrameBlock>>>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static FRAME_BLOCKS: LazyLock<Mutex<HashMap<u32, Arc<Mutex<FrameBlock>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn frame_block(game_pid: u32) -> Option<Arc<Mutex<FrameBlock>>> {
     let mut blocks = FRAME_BLOCKS.lock().ok()?;

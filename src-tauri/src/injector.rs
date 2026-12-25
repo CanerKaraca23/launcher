@@ -100,12 +100,11 @@ pub async fn run_samp(
 
 #[cfg(target_os = "windows")]
 pub fn inject_dll(child: u32, dll_path: &str, times: u32, waiting_for_vorbis: bool) -> Result<()> {
-    use winapi::{
-        shared::minwindef::{FALSE, HMODULE},
-        um::{
-            processthreadsapi::OpenProcess,
-            psapi::{EnumProcessModulesEx, GetModuleFileNameExA},
-            winnt::PROCESS_ALL_ACCESS,
+    use windows_sys::Win32::{
+        Foundation::HMODULE,
+        System::{
+            ProcessStatus::{EnumProcessModulesEx, GetModuleFileNameExA},
+            Threading::{OpenProcess, PROCESS_ALL_ACCESS},
         },
     };
 
@@ -113,9 +112,9 @@ pub fn inject_dll(child: u32, dll_path: &str, times: u32, waiting_for_vorbis: bo
         Ok(p) => {
             if waiting_for_vorbis {
                 unsafe {
-                    let handle = OpenProcess(PROCESS_ALL_ACCESS, FALSE, child);
+                    let handle = OpenProcess(PROCESS_ALL_ACCESS, 0, child);
                     let mut module_handles: [HMODULE; PROCESS_MODULE_BUFFER_SIZE] =
-                        [0 as *mut _; PROCESS_MODULE_BUFFER_SIZE];
+                        [std::ptr::null_mut(); PROCESS_MODULE_BUFFER_SIZE];
                     let mut found = 0;
 
                     EnumProcessModulesEx(
@@ -126,7 +125,7 @@ pub fn inject_dll(child: u32, dll_path: &str, times: u32, waiting_for_vorbis: bo
                         0x03,
                     );
 
-                    let mut bytes = [0i8; PROCESS_MODULE_BUFFER_SIZE];
+                    let mut bytes = [0u8; PROCESS_MODULE_BUFFER_SIZE];
 
                     if found == 0 {
                         let delay = std::time::Duration::from_millis(INJECTION_RETRY_DELAY_MS);
@@ -143,7 +142,7 @@ pub fn inject_dll(child: u32, dll_path: &str, times: u32, waiting_for_vorbis: bo
                             PROCESS_MODULE_BUFFER_SIZE as u32,
                         ) != 0
                         {
-                            let string = std::ffi::CStr::from_ptr(bytes.as_ptr());
+                            let string = std::ffi::CStr::from_ptr(bytes.as_ptr() as *const std::ffi::c_char);
                             if string.to_string_lossy().to_string().contains("vorbis") {
                                 found_vorbis = true;
                             }
