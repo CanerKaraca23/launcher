@@ -30,7 +30,7 @@ tauri-plugin-upload = { git = "https://github.com/tauri-apps/plugins-workspace",
 sevenz-rust2 = "0.30"
 md5 = "0.8"
 gumdrop = "0.8"
-tauri-utils = { version = "1" }
+tauri-utils = { version = "2" }
 
 [target.'cfg(windows)'.dependencies]
 interprocess = { version = "2", default-features = false }
