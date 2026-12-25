@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { PING_TIMEOUT_VALUE } from "../utils/query";
 import { useServers } from "../states/servers";
 import { useTheme } from "../states/theme";
+import { defaultAppearance } from "../constants/defaultAppearance";
 
 ChartJS.register(
   CategoryScale,
@@ -69,6 +70,10 @@ const chartOptions: ChartOptions<"line"> = {
 };
 
 const labels = Array(MAX_PING_ELEMENTS).fill("");
+const latestPointRadii = Array.from(
+  { length: MAX_PING_ELEMENTS },
+  (_, index) => (index === MAX_PING_ELEMENTS - 1 ? 3 : 0)
+);
 
 const legacyPlotBackground: Plugin<"line"> = {
   id: "legacyPlotBackground",
@@ -96,7 +101,8 @@ interface ChartProps {
 
 const Chart = memo<ChartProps>(({ containerStyle }) => {
   const { selected } = useServers();
-  const { isLegacy, theme } = useTheme();
+  const { isLegacy, theme, themeType } = useTheme();
+  const lineColor = isLegacy ? theme.primary : "#8A73EB";
   const { t } = useTranslation();
   const selectedServerAddr = useRef<string>("");
   const sampleCount = useRef(0);
@@ -105,20 +111,21 @@ const Chart = memo<ChartProps>(({ containerStyle }) => {
   const chartStyle = useMemo(
     () => ({
       borderWidth: 2,
-      borderColor: theme.primary,
-      hoverBackgroundColor: theme.primary,
-      hoverBorderColor: theme.primary,
-      backgroundColor: theme.primary,
+      borderColor: lineColor,
+      hoverBackgroundColor: lineColor,
+      hoverBorderColor: lineColor,
+      backgroundColor: lineColor,
       pointBackgroundColor: "white",
-      pointBorderColor: theme.primary,
+      pointBorderColor: lineColor,
       pointBorderWidth: 2,
-      pointRadius: 3,
-      pointHoverRadius: 3,
+      pointRadius: isLegacy ? 3 : latestPointRadii,
+      pointHitRadius: isLegacy ? 1 : 4,
+      pointHoverRadius: isLegacy ? 3 : latestPointRadii,
       pointHoverBorderWidth: 2,
       pointHoverBackgroundColor: "white",
-      pointHoverBorderColor: theme.primary,
+      pointHoverBorderColor: lineColor,
     }),
-    [theme.primary]
+    [lineColor, isLegacy]
   );
 
   const resetPingData = useCallback(() => {
@@ -127,7 +134,27 @@ const Chart = memo<ChartProps>(({ containerStyle }) => {
   }, []);
 
   const options = useMemo<ChartOptions<"line">>(() => {
-    if (!isLegacy) return chartOptions;
+    if (!isLegacy) {
+      return {
+        ...chartOptions,
+        scales: {
+          x: { display: false },
+          y: {
+            grid: {
+              color: defaultAppearance[themeType].chartGrid,
+              drawTicks: false,
+            },
+            border: { display: false },
+            ticks: {
+              color: theme.textSecondary,
+              maxTicksLimit: 4,
+              padding: 5,
+              font: { size: 10 },
+            },
+          },
+        },
+      };
+    }
     return {
       ...chartOptions,
       elements: { line: { tension: 0 }, point: { radius: 0, hitRadius: 6 } },
@@ -164,7 +191,7 @@ const Chart = memo<ChartProps>(({ containerStyle }) => {
         },
       },
     };
-  }, [isLegacy, t, theme.textPrimary]);
+  }, [isLegacy, t, theme.textPrimary, theme.textSecondary, themeType]);
 
   const data = useMemo(() => {
     if (selected) {

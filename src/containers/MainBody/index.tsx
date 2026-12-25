@@ -52,5 +52,11 @@ export default function MainView() {
 
 const styles = StyleSheet.create({
   body: { flex: 1, width: "100%" },
-  serverSection: { flex: 1, width: "100%", flexDirection: "row" },
+  serverSection: {
+    flex: 1,
+    minHeight: 0,
+    width: "100%",
+    flexDirection: "row",
+    gap: 12,
+  },
 });

@@ -1,15 +1,11 @@
 import { clipboard } from "@tauri-apps/api";
 import { t } from "i18next";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
 import Icon from "../../components/Icon";
 import StaticModal from "../../components/StaticModal";
+import { defaultDialogStyles } from "../../components/defaultDialogStyles";
+import { defaultAppearance } from "../../constants/defaultAppearance";
 import Text from "../../components/Text";
 import { images } from "../../constants/images";
 import { useAddThirdPartyServerModal } from "../../states/addThirdPartyServerModal";
@@ -24,7 +20,6 @@ import {
   legacyInput,
 } from "../Legacy/Controls";
 import { useTheme } from "../../states/theme";
-import { sc } from "../../utils/sizeScaler";
 import { Log } from "../../utils/logger";
 import { Server } from "../../utils/types";
 import {
@@ -34,8 +29,8 @@ import {
 
 const AddThirdPartyServerModal = () => {
   const { visible, showAddThirdPartyServer } = useAddThirdPartyServerModal();
-  const { height, width } = useWindowDimensions();
-  const { theme, isLegacy } = useTheme();
+  const { theme, isLegacy, themeType } = useTheme();
+  const ui = defaultAppearance[themeType];
   const editVersion = useRef(0);
   const [serverAddress, setServerAddress] = useState("");
   const { addToFavorites } = usePersistentServers();
@@ -105,24 +100,6 @@ const AddThirdPartyServerModal = () => {
     }
   }, [serverAddress, addToFavorites, showAddThirdPartyServer]);
 
-  const dynamicStyles = useMemo(
-    () => ({
-      container: {
-        top: height / 2 - 90 - 25,
-        left: width / 2 - 160,
-        backgroundColor: theme.secondary,
-      },
-      textInput: {
-        color: theme.textPrimary,
-        backgroundColor: theme.textInputBackgroundColor,
-      },
-      addButton: {
-        backgroundColor: theme.primary,
-      },
-    }),
-    [height, width, theme]
-  );
-
   if (!visible) {
     return null;
   }
@@ -166,40 +143,67 @@ const AddThirdPartyServerModal = () => {
       label={t("legacy_add_server")}
       onDismiss={() => showAddThirdPartyServer(false)}
     >
-      <View style={[styles.container, dynamicStyles.container]}>
-        <Icon image={images.icons.favorite} size={30} />
-        <View style={styles.descriptionContainer}>
-          <Text color={theme.textPrimary} size={2}>
-            {t("add_server_modal_description_1")}
+      <View
+        style={[
+          defaultDialogStyles.panel,
+          styles.container,
+          { backgroundColor: ui.dialogSurface },
+        ]}
+      >
+        <View style={styles.heading}>
+          <Text semibold color={theme.textPrimary} style={styles.title}>
+            {t("legacy_add_server")}
           </Text>
-          <Text color={theme.textPrimary} size={2}>
+        </View>
+        <Text color={theme.textSecondary} size={2} numberOfLines={2}>
+          {t("add_server_modal_description_1")}
+        </Text>
+        <View style={styles.field}>
+          <Text semibold color={theme.textPrimary} size={2}>
+            {t("address")}
+          </Text>
+          <TextInput
+            placeholder="IP:Port"
+            placeholderTextColor={theme.textPlaceholder}
+            value={serverAddress}
+            onSubmitEditing={addServer}
+            onChangeText={handleAddressChange}
+            style={[
+              defaultDialogStyles.input,
+              {
+                color: theme.textPrimary,
+                backgroundColor: ui.inputFill,
+              },
+            ]}
+          />
+          <Text color={theme.textSecondary} size={2}>
             {t("add_server_modal_description_2")}
           </Text>
         </View>
-        <TextInput
-          placeholder={"IP:Port"}
-          placeholderTextColor={theme.textPlaceholder}
-          value={serverAddress}
-          onSubmitEditing={addServer}
-          onChangeText={handleAddressChange}
-          style={[styles.textInput, dynamicStyles.textInput]}
-        />
         <TouchableOpacity
-          style={[styles.addButton, dynamicStyles.addButton]}
+          style={[
+            defaultDialogStyles.button,
+            { backgroundColor: theme.primary },
+          ]}
           onPress={addServer}
         >
-          <Text semibold color={"#FFFFFF"} size={2}>
+          <Text semibold color="#FFFFFF" size={2}>
             {t("add")}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.closeButton}
+          accessibilityLabel={t("close")}
+          style={[
+            defaultDialogStyles.close,
+            { backgroundColor: ui.controlFill },
+          ]}
           onPress={() => showAddThirdPartyServer(false)}
         >
           <Icon
+            svg
             image={images.icons.close}
-            size={sc(20)}
-            color={theme.textSecondary}
+            size={16}
+            color={theme.textPrimary}
           />
         </TouchableOpacity>
       </View>
@@ -208,52 +212,10 @@ const AddThirdPartyServerModal = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    height: 180,
-    width: 320,
-    borderRadius: sc(10),
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 0,
-    },
-    shadowOpacity: 0.9,
-    shadowRadius: 10,
-    alignItems: "center",
-    overflow: "hidden",
-    paddingVertical: sc(11),
-  },
-  descriptionContainer: {
-    width: 300,
-    marginTop: sc(10),
-  },
-  textInput: {
-    fontFamily: "Proxima Nova Regular",
-    fontSize: sc(17),
-    paddingHorizontal: sc(10),
-    marginTop: sc(10),
-    width: 300,
-    height: sc(38),
-    borderRadius: sc(5),
-    // @ts-ignore
-    outlineStyle: "none",
-  },
-  addButton: {
-    width: 300,
-    height: sc(38),
-    marginTop: sc(10),
-    borderRadius: sc(5),
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  closeButton: {
-    position: "absolute",
-    top: sc(15),
-    right: sc(15),
-    height: sc(20),
-    width: sc(20),
-  },
+  container: { width: 350, padding: 16, gap: 12 },
+  heading: { paddingRight: 30 },
+  title: { fontSize: 17 },
+  field: { gap: 5 },
 });
 
 export default AddThirdPartyServerModal;

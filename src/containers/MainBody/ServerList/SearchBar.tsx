@@ -10,6 +10,11 @@ import {
 import Icon from "../../../components/Icon";
 import Text from "../../../components/Text";
 import { images } from "../../../constants/images";
+import {
+  defaultAppearance,
+  defaultSize,
+  serverAccents,
+} from "../../../constants/defaultAppearance";
 import { useAddThirdPartyServerModal } from "../../../states/addThirdPartyServerModal";
 import {
   useGenericPersistentState,
@@ -29,42 +34,48 @@ interface ActionIconProps {
   iconSize: number;
   title: string;
   svg?: boolean;
+  label?: string;
 }
 
 const ActionIcon = memo<ActionIconProps>(
-  ({ icon, onPress, buttonColor, iconColor, iconSize, title, svg }) => {
-    const containerStyle = useMemo(
-      () => ({
-        filter: buttonColor
-          ? `drop-shadow(0 0 20px ${buttonColor}44)`
-          : undefined,
-      }),
-      [buttonColor]
-    );
-
-    const buttonStyle = useMemo(
-      () => [styles.rightSideIcons, { backgroundColor: buttonColor }],
-      [buttonColor]
-    );
-
+  ({ icon, onPress, buttonColor, iconColor, iconSize, title, svg, label }) => {
+    const { themeType } = useTheme();
+    const ui = defaultAppearance[themeType];
     return (
-      <div style={containerStyle}>
-        <TouchableOpacity style={buttonStyle} onPress={onPress}>
-          <Icon
-            svg={svg}
-            title={title}
-            image={icon}
-            size={iconSize}
-            color={iconColor}
-          />
-        </TouchableOpacity>
-      </div>
+      <TouchableOpacity
+        style={[
+          styles.control,
+          !!label && styles.primaryAction,
+          { backgroundColor: buttonColor ?? ui.controlFill },
+          !!buttonColor && {
+            borderWidth: 1,
+            borderColor: buttonColor,
+          },
+        ]}
+        accessibilityLabel={title}
+        onPress={onPress}
+      >
+        <Icon
+          svg={svg}
+          title={title}
+          image={icon}
+          size={iconSize}
+          color={iconColor}
+        />
+        {label && (
+          <Text semibold color={iconColor} style={styles.actionLabel}>
+            {label}
+          </Text>
+        )}
+      </TouchableOpacity>
     );
   }
 );
 
 const SearchBar = memo(() => {
   const { theme, themeType } = useTheme();
+  const ui = defaultAppearance[themeType];
+  const accents = serverAccents[themeType];
   const { listType } = useGenericTempState();
   const { filterMenu, showFilterMenu, searchData, setSearchData } =
     useGenericTempState();
@@ -105,7 +116,6 @@ const SearchBar = memo(() => {
       (fav) => fav.ip === selected.ip && fav.port === selected.port
     );
   }, [selected, favorites]);
-
   const playSelectedServer = useCallback(() => {
     if (!selected) return;
 
@@ -159,8 +169,8 @@ const SearchBar = memo(() => {
     <View style={styles.searchContainer}>
       <TouchableOpacity
         style={[
-          styles.filterButton,
-          { backgroundColor: theme.itemBackgroundColor },
+          styles.control,
+          { backgroundColor: filterMenu ? ui.selected : ui.controlFill },
         ]}
         onPress={handleFilterToggle}
       >
@@ -171,24 +181,13 @@ const SearchBar = memo(() => {
           size={sc(16)}
           color={theme.textSecondary}
         />
-        {showFiltersBadge ? (
-          <div
-            style={{
-              ...styles.badgeContainer,
-              filter: `drop-shadow(0 0 5px ${theme.primary}${
-                themeType === "dark" ? "CC" : "FF"
-              })`,
-            }}
-          >
-            <View style={[styles.badge, { backgroundColor: theme.primary }]} />
-          </div>
-        ) : null}
+        {showFiltersBadge && (
+          <View style={[styles.badge, { backgroundColor: theme.primary }]} />
+        )}
       </TouchableOpacity>
       <View
-        style={[
-          styles.inputContainer,
-          { backgroundColor: theme.textInputBackgroundColor },
-        ]}
+        id="default-search-field"
+        style={[styles.inputContainer, { backgroundColor: ui.inputFill }]}
       >
         <View style={styles.searchIconContainer}>
           <Icon
@@ -224,6 +223,7 @@ const SearchBar = memo(() => {
           <>
             <ActionIcon
               title={t("play")}
+              label={t("play")}
               icon={images.icons.play}
               iconSize={sc(22)}
               iconColor={"#FFFFFF"}
@@ -238,8 +238,8 @@ const SearchBar = memo(() => {
               }
               icon={favorited ? images.icons.favRemove : images.icons.favAdd}
               iconSize={sc(20)}
-              iconColor={"#FFFFFFDD"}
-              buttonColor={"#C8302F"}
+              iconColor="#FFFFFF"
+              buttonColor={favorited ? serverAccents.remove : theme.primary}
               onPress={toggleFavorite}
             />
           </>
@@ -249,8 +249,7 @@ const SearchBar = memo(() => {
             title={t("clear_recently_joined_list")}
             icon={images.icons.clean}
             iconSize={sc(20)}
-            iconColor={"#78613F"}
-            buttonColor={"#F1C17A"}
+            iconColor={theme.textSecondary}
             onPress={handleClearRecentlyJoined}
           />
         )}
@@ -259,8 +258,8 @@ const SearchBar = memo(() => {
           title={t("add_server")}
           icon={images.icons.add}
           iconSize={sc(18)}
-          iconColor={"#3B833D"}
-          buttonColor={"#7AF1AA"}
+          iconColor={serverAccents.addInk}
+          buttonColor={accents.add}
           onPress={handleAddServer}
         />
         <ActionIcon
@@ -275,7 +274,6 @@ const SearchBar = memo(() => {
           }
           iconSize={sc(18)}
           iconColor={theme.textSecondary}
-          buttonColor={theme.itemBackgroundColor}
           onPress={handleSideListsToggle}
         />
       </View>
@@ -285,36 +283,44 @@ const SearchBar = memo(() => {
 
 const styles = StyleSheet.create({
   searchContainer: {
-    height: sc(60),
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
+    gap: defaultSize.gap,
   },
-  filterButton: {
-    height: sc(35),
-    width: sc(35),
+  control: {
+    height: defaultSize.control,
+    width: defaultSize.control,
+    borderRadius: defaultSize.radius,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: sc(5),
+    flexDirection: "row",
   },
-  badgeContainer: {
-    position: "absolute",
-    bottom: -sc(2),
-    right: -sc(3),
+  primaryAction: {
+    width: "auto",
+    paddingHorizontal: 10,
+    gap: 5,
+    maxWidth: 115,
+    minWidth: 54,
+    flexShrink: 1,
   },
+  actionLabel: { flexShrink: 1, minWidth: 0, fontSize: 13 },
   badge: {
-    borderRadius: sc(30),
-    height: sc(12),
-    width: sc(12),
+    position: "absolute",
+    top: 3,
+    right: 3,
+    borderRadius: 4,
+    height: 7,
+    width: 7,
   },
   inputContainer: {
-    height: sc(36),
+    height: defaultSize.control,
     flex: 1,
-    marginHorizontal: sc(10),
-    paddingLeft: sc(10),
+    minWidth: 0,
+    paddingLeft: 10,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: sc(5),
-    overflow: "hidden",
+    borderRadius: defaultSize.radius,
   },
   searchIconContainer: {
     height: "100%",
@@ -325,11 +331,10 @@ const styles = StyleSheet.create({
     height: "100%",
     backgroundColor: "transparent",
     flex: 1,
+    minWidth: 0,
     fontFamily: "Proxima Nova Regular",
-    fontSize: sc(17),
-    paddingHorizontal: 5,
-    // @ts-ignore
-    outlineStyle: "none",
+    fontSize: 14,
+    paddingHorizontal: 6,
   },
   clearButton: {
     height: "100%",
@@ -340,16 +345,9 @@ const styles = StyleSheet.create({
   actionButtonsContainer: {
     flexDirection: "row",
     alignItems: "center",
-    width: 200,
+    width: defaultSize.inspectorWidth,
+    gap: 6,
     justifyContent: "flex-end",
-  },
-  rightSideIcons: {
-    marginLeft: sc(10),
-    height: sc(35),
-    width: sc(35),
-    borderRadius: sc(5),
-    justifyContent: "center",
-    alignItems: "center",
   },
 });
 

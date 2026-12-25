@@ -33,7 +33,7 @@ import {
 } from "./utils/helpers";
 import PerformanceMonitor from "./utils/performance";
 import { PING_TIMEOUT_VALUE } from "./utils/query";
-import { sc } from "./utils/sizeScaler";
+import { defaultAppearance, defaultSize } from "./constants/defaultAppearance";
 import "./containers/Legacy/accessibility.css";
 import { legacyThemeStyle } from "./containers/Legacy/styles";
 
@@ -240,10 +240,12 @@ const App = memo(() => {
       styles.appView,
       {
         borderRadius: borderless ? 0 : isLegacy ? 5 : 10,
-        backgroundColor: theme.secondary,
+        backgroundColor: isLegacy
+          ? theme.secondary
+          : defaultAppearance[themeType].window,
       },
     ],
-    [borderless, isLegacy, theme.secondary]
+    [borderless, isLegacy, theme.secondary, themeType]
   );
 
   if (loading) {
@@ -257,7 +259,7 @@ const App = memo(() => {
           appViewStyle,
           isLegacy && legacyThemeStyle(themeType === "dark"),
         ]}
-        id={isLegacy ? `legacy-${themeType}` : undefined}
+        id={isLegacy ? `legacy-${themeType}` : `default-${themeType}`}
       >
         <WindowTitleBar />
         <View style={[styles.appBody, isLegacy && styles.legacyBody]}>
@@ -301,8 +303,8 @@ const styles = StyleSheet.create({
   appBody: {
     flex: 1,
     width: "100%",
-    paddingHorizontal: sc(15),
-    paddingBottom: sc(15),
+    paddingHorizontal: defaultSize.gutter,
+    paddingBottom: 10,
   },
 });
 

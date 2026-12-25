@@ -15,6 +15,7 @@ import Icon from "../components/Icon";
 import Text from "../components/Text";
 import { IN_GAME, IN_GAME_PROCESS_ID } from "../constants/app";
 import { images } from "../constants/images";
+import { defaultSize } from "../constants/defaultAppearance";
 import { useSettingsModal } from "../states/settingsModal";
 import { useTheme } from "../states/theme";
 import { sc } from "../utils/sizeScaler";
@@ -80,7 +81,7 @@ interface CustomButtonProps {
 
 const CustomWindowTitleBarButtons = memo<CustomButtonProps>(
   ({
-    size = sc(30),
+    size = defaultSize.control,
     image,
     onPress,
     iconSize = sc(20),
@@ -96,7 +97,7 @@ const CustomWindowTitleBarButtons = memo<CustomButtonProps>(
       () => ({
         height: size,
         width: size,
-        borderRadius: sc(3),
+        borderRadius: defaultSize.radius,
         marginRight,
         backgroundColor,
       }),
@@ -143,9 +144,9 @@ const WindowTitleBar = memo(() => {
         flexDirection: "row" as const,
         justifyContent: "space-between" as const,
         alignItems: "center" as const,
-        paddingTop: sc(15),
-        paddingHorizontal: sc(15),
-        paddingBottom: sc(8),
+        paddingTop: 9,
+        paddingHorizontal: defaultSize.gutter,
+        paddingBottom: 8,
       },
       leftSection: {
         flexDirection: "row" as const,
@@ -157,13 +158,14 @@ const WindowTitleBar = memo(() => {
         { backgroundColor: theme.itemBackgroundColor },
       ],
       titleText: {
-        marginLeft: sc(12),
+        marginLeft: 9,
+        fontSize: 15,
       },
       dragRegion: {
         position: "absolute" as const,
         top: 0,
         left: 0,
-        height: sc(32),
+        height: 49,
         width: "100%",
         display: "flex",
         flexDirection: "row" as const,
@@ -195,7 +197,7 @@ const WindowTitleBar = memo(() => {
         filter: `drop-shadow(0 0 20px ${theme.primary}44)`,
       },
     }),
-    [theme.itemBackgroundColor]
+    [theme.itemBackgroundColor, theme.primary]
   );
 
   const handleReconnect = useCallback(() => {
@@ -321,9 +323,11 @@ const WindowTitleBar = memo(() => {
         )}
         <CustomWindowTitleBarButtons
           title=""
-          iconSize={sc(30)}
+          iconSize={21}
           image={themeIcon}
-          marginRight={sc(10)}
+          color={theme.textSecondary}
+          backgroundColor={theme.itemBackgroundColor}
+          marginRight={6}
           onPress={handleThemeToggle}
         />
         {!IN_GAME && (
@@ -331,7 +335,7 @@ const WindowTitleBar = memo(() => {
             <CustomWindowTitleBarButtons
               title={buttonTitles.settings}
               image={images.icons.settings}
-              marginRight={sc(16)}
+              marginRight={12}
               color={theme.textSecondary}
               backgroundColor={theme.itemBackgroundColor}
               onPress={showSettings}

@@ -1,14 +1,11 @@
 import { shell } from "@tauri-apps/api";
 import { t } from "i18next";
 import { useCallback, useMemo, useState } from "react";
-import {
-  StyleSheet,
-  TouchableOpacity,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import Icon from "../../components/Icon";
 import StaticModal from "../../components/StaticModal";
+import { defaultDialogStyles } from "../../components/defaultDialogStyles";
+import { defaultAppearance } from "../../constants/defaultAppearance";
 import TabBar from "../../components/TabBar";
 import Text from "../../components/Text";
 import { images } from "../../constants/images";
@@ -16,7 +13,6 @@ import { useAppState } from "../../states/app";
 import { useGenericPersistentState } from "../../states/genericStates";
 import { useSettingsModal } from "../../states/settingsModal";
 import { useTheme } from "../../states/theme";
-import { sc } from "../../utils/sizeScaler";
 import Advanced from "./Tab/Advanced";
 import General from "./Tab/General";
 import Languages from "./Tab/Languages";
@@ -26,16 +22,12 @@ import { LegacyButton } from "../Legacy/Controls";
 import { legacyColor as color } from "../Legacy/styles";
 import i18n from "../../locales";
 
-const MODAL_WIDTH = 500;
-const MODAL_HEIGHT = 300;
-const TITLEBAR_HEIGHT = 25;
-
 type TabType = "general" | "languages" | "themes" | "advanced";
 
 const SettingsModal = () => {
-  const { height, width } = useWindowDimensions();
   const { nativeAppVersion, version } = useAppState();
-  const { theme, isLegacy } = useTheme();
+  const { theme, isLegacy, themeType } = useTheme();
+  const ui = defaultAppearance[themeType];
   const { hide, visible } = useSettingsModal();
   const [selectedTab, setSelectedTab] = useState<TabType>("general");
   const { language } = useGenericPersistentState();
@@ -81,14 +73,27 @@ const SettingsModal = () => {
   }
 
   const footer = (
-    <View style={styles.appInfoContainer}>
-      <Text size={2} color={theme.textPrimary}>
+    <View
+      style={[
+        styles.appInfoContainer,
+        !isLegacy && { borderTopWidth: 1, borderTopColor: ui.edge },
+      ]}
+    >
+      <Text size={2} color={isLegacy ? theme.textPrimary : theme.textSecondary}>
         {t("settings_credits_made_by")}{" "}
-        <Text size={2} onPress={handleOpenMpPress} color={theme.primary}>
+        <Text
+          size={2}
+          onPress={handleOpenMpPress}
+          color={isLegacy ? theme.primary : ui.accent}
+        >
           open.mp
         </Text>{" "}
         |{" "}
-        <Text size={2} onPress={handleGithubPress} color={theme.primary}>
+        <Text
+          size={2}
+          onPress={handleGithubPress}
+          color={isLegacy ? theme.primary : ui.accent}
+        >
           {t("settings_credits_view_source_on_github")}
         </Text>{" "}
         | v{nativeAppVersion} (Build {version})
@@ -126,11 +131,6 @@ const SettingsModal = () => {
       </Dialog>
     );
 
-  const modalWidth = Math.min(MODAL_WIDTH, width - 18);
-  const modalHeight = Math.min(
-    selectedTab === "themes" ? 315 : MODAL_HEIGHT,
-    height - 90
-  );
   return (
     <StaticModal
       onDismiss={handleDismiss}
@@ -139,29 +139,37 @@ const SettingsModal = () => {
     >
       <View
         style={[
+          defaultDialogStyles.panel,
           styles.container,
-          {
-            top: height / 2 - modalHeight / 2 - TITLEBAR_HEIGHT,
-            left: width / 2 - modalWidth / 2,
-            height: modalHeight,
-            width: modalWidth,
-            backgroundColor: theme.secondary,
-          },
+          { backgroundColor: ui.dialogSurface },
         ]}
       >
+        <View style={styles.heading}>
+          <Text semibold color={theme.textPrimary} style={styles.headingText}>
+            {t("settings")}
+          </Text>
+        </View>
         <TabBar
           list={tabs}
           onChange={(type) => handleTabChange(type as TabType)}
           selected={selectedTab}
-          style={styles.tabBar}
+          style={[styles.tabBar, { borderBottomColor: ui.edge }]}
         />
         {tabComponents[selectedTab]}
         {footer}
-        <TouchableOpacity style={styles.closeButton} onPress={handleDismiss}>
+        <TouchableOpacity
+          accessibilityLabel={t("close")}
+          style={[
+            defaultDialogStyles.close,
+            { backgroundColor: ui.controlFill },
+          ]}
+          onPress={handleDismiss}
+        >
           <Icon
+            svg
             image={images.icons.close}
-            size={sc(20)}
-            color={theme.textSecondary}
+            size={16}
+            color={theme.textPrimary}
           />
         </TouchableOpacity>
       </View>
@@ -170,34 +178,20 @@ const SettingsModal = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    borderRadius: sc(11),
-    position: "absolute",
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 0,
-    },
-    shadowOpacity: 0.9,
-    shadowRadius: 10,
-  },
+  container: { width: 520, maxHeight: "100%" },
+  heading: { paddingHorizontal: 16, height: 40, justifyContent: "center" },
+  headingText: { fontSize: 17 },
   tabBar: {
-    height: sc(30),
-    paddingHorizontal: sc(15),
-    marginTop: sc(15),
+    minHeight: 40,
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
   },
   appInfoContainer: {
-    height: 30,
+    minHeight: 30,
     justifyContent: "center",
     width: "100%",
     alignItems: "center",
-  },
-  closeButton: {
-    position: "absolute",
-    top: sc(15),
-    right: sc(15),
-    height: sc(20),
-    width: sc(20),
   },
 });
 

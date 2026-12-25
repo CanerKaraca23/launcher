@@ -7,6 +7,8 @@ export default {
   theme_color_mode: "Color mode",
   theme_light: "Light",
   theme_dark: "Dark",
+  browser_select_server: "Select a server to see its players and rules.",
+  browser_no_player_list: "No player list available",
   legacy_file: "File",
   legacy_view: "View",
   legacy_servers: "Servers",

@@ -1,4 +1,4 @@
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import ModalBackdrop from "./ModalBackdrop";
 
@@ -9,7 +9,6 @@ interface IProps {
 }
 
 const StaticModal = ({ onDismiss, label, children }: IProps) => {
-  const { height, width } = useWindowDimensions();
   const dialogFocus = useDialogFocus(onDismiss);
 
   return (
@@ -22,30 +21,33 @@ const StaticModal = ({ onDismiss, label, children }: IProps) => {
       style={{ position: "absolute", inset: 0, zIndex: 61 }}
     >
       <ModalBackdrop />
-      <View
-        style={{
-          position: "absolute",
-          height,
-          width,
-          top: 0,
-          left: 0,
-          zIndex: 61,
-        }}
-      >
-        <Pressable
-          style={{
-            height: "100%",
-            width: "100%",
-            // @ts-ignore cursor is a React Native Web style.
-            cursor: "default",
-          }}
-          focusable={false}
-          onPress={onDismiss}
-        />
+      <Pressable
+        style={styles.dismissLayer}
+        focusable={false}
+        onPress={onDismiss}
+      />
+      <View style={styles.center} pointerEvents="box-none">
         {children}
       </View>
     </div>
   );
 };
+
+const styles = StyleSheet.create({
+  dismissLayer: {
+    ...StyleSheet.absoluteFillObject,
+    ...({ cursor: "default" } as ViewStyle),
+  },
+  center: {
+    position: "fixed" as ViewStyle["position"],
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 export default StaticModal;

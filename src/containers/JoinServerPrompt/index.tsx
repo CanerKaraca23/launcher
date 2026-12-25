@@ -8,7 +8,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useWindowDimensions,
+  type ViewStyle,
 } from "react-native";
 import Dialog from "../Legacy/Dialog";
 import {
@@ -29,6 +29,11 @@ import DropdownList from "../../components/DropdownList";
 import FeatureDisabledOverlay from "../../components/FeatureDisabledOverlay";
 import Icon from "../../components/Icon";
 import StaticModal from "../../components/StaticModal";
+import { defaultDialogStyles } from "../../components/defaultDialogStyles";
+import {
+  defaultAppearance,
+  defaultSize,
+} from "../../constants/defaultAppearance";
 import Text from "../../components/Text";
 import { IN_GAME } from "../../constants/app";
 import { images } from "../../constants/images";
@@ -42,7 +47,6 @@ import {
   getSampVersionName,
   getSampVersions,
 } from "../../utils/helpers";
-import { sc } from "../../utils/sizeScaler";
 import { SAMPDLLVersions } from "../../utils/types";
 
 const JoinServerPrompt = () => {
@@ -55,8 +59,8 @@ const JoinServerPrompt = () => {
     perServerSettings,
   } = usePersistentServers();
   const { updateServer } = useServers();
-  const { height, width } = useWindowDimensions();
   const { theme, themeType, isLegacy } = useTheme();
+  const ui = defaultAppearance[themeType];
   const [password, setPassword] = useState("");
   const [detectedVersion, setDetectedVersion] = useState<{
     key: string;
@@ -135,53 +139,10 @@ const JoinServerPrompt = () => {
     return "";
   }, [server]);
 
-  const bigView = bannerUrl.length || logoUrl.length;
-
-  const HEIGHT = (server?.hasPassword ? 316 : 248) + (bigView ? 77 : 7);
-  const WIDTH = 320;
-
-  const dynamicStyles = useMemo(
-    () => ({
-      container: {
-        top: height / 2 - HEIGHT / 2 - 25,
-        left: width / 2 - WIDTH / 2,
-        height: HEIGHT,
-        width: WIDTH,
-        backgroundColor: theme.secondary,
-        paddingTop: bigView ? sc(0) : sc(11),
-      },
-      bannerContainer: {
-        backgroundColor: theme.itemBackgroundColor,
-      },
-      logoContainer: {
-        backgroundColor: theme.itemBackgroundColor,
-        borderColor: theme.serverListItemBackgroundColor,
-      },
-      passwordInput: {
-        color: theme.textPrimary,
-        backgroundColor: theme.textInputBackgroundColor,
-      },
-      nicknameInput: {
-        color: perServerNickname.length
-          ? theme.textPrimary
-          : `${theme.textPrimary}BB`,
-        fontStyle: perServerNickname.length ? "normal" : "italic",
-        backgroundColor: theme.textInputBackgroundColor,
-      },
-      connectButton: {
-        backgroundColor: theme.primary,
-      },
-      versionDropdown: {
-        backgroundColor: theme.textInputBackgroundColor,
-      },
-      closeButton: bigView
-        ? {
-            backgroundColor: theme.primary,
-          }
-        : {},
-    }),
-    [height, width, HEIGHT, WIDTH, theme, bigView, perServerNickname.length]
-  );
+  const inputColors = {
+    color: theme.textPrimary,
+    backgroundColor: ui.inputFill,
+  };
 
   const getInitialSampVersion = async (): Promise<SAMPDLLVersions> => {
     try {
@@ -377,89 +338,95 @@ const JoinServerPrompt = () => {
       label={t("legacy_properties")}
       onDismiss={() => showPrompt(false)}
     >
-      <View style={[styles.container, dynamicStyles.container]}>
-        {bigView ? (
-          <View style={[styles.bannerContainer, dynamicStyles.bannerContainer]}>
+      <View
+        style={[
+          defaultDialogStyles.panel,
+          styles.container,
+          { backgroundColor: ui.dialogSurface },
+        ]}
+      >
+        {!!bannerUrl && (
+          <View
+            style={[
+              styles.banner,
+              { backgroundColor: theme.itemBackgroundColor },
+            ]}
+          >
             <Image
               source={{ uri: bannerUrl }}
               style={styles.bannerImage}
               resizeMode="cover"
             />
           </View>
-        ) : null}
-
-        {logoUrl.length ? (
-          <View style={styles.logoSection}>
-            <View style={[styles.logoContainer, dynamicStyles.logoContainer]}>
+        )}
+        <View style={styles.content}>
+          <View style={[styles.identity, !bannerUrl && styles.identityInset]}>
+            {!!logoUrl && (
               <Image
                 source={{ uri: logoUrl }}
-                style={styles.logoImage}
+                style={[
+                  styles.logo,
+                  {
+                    backgroundColor: theme.itemBackgroundColor,
+                    borderColor: ui.dialogSurface,
+                  },
+                ]}
                 resizeMode="cover"
               />
+            )}
+            <View style={styles.serverName}>
+              <Text
+                semibold
+                color={theme.textPrimary}
+                numberOfLines={2}
+                style={styles.hostname}
+              >
+                {server?.hostname}
+              </Text>
+              <Text color={theme.textSecondary} style={styles.address}>
+                {server?.ip}:{server?.port}
+              </Text>
             </View>
             <Icon
               svg
               image={
                 server?.hasPassword ? images.icons.locked : images.icons.play
               }
-              size={sc(30)}
-              color={server?.hasPassword ? "#36363F" : theme.primary}
+              size={17}
+              color={server?.hasPassword ? ui.warning : ui.accent}
             />
           </View>
-        ) : (
-          <Icon
-            style={styles.iconOnly}
-            svg
-            image={
-              server?.hasPassword ? images.icons.locked : images.icons.play
-            }
-            size={sc(30)}
-            color={server?.hasPassword ? "#36363F" : theme.primary}
-          />
-        )}
+          <Text color={theme.textSecondary} size={2}>
+            {t("players")}: {server?.playerCount}/{server?.maxPlayers}
+          </Text>
 
-        <View style={styles.serverInfo}>
-          <Text semibold color={theme.textPrimary} size={2}>
-            {t("server")}:{" "}
-            <Text medium color={theme.textPrimary} size={2}>
-              {server?.hostname}
-            </Text>
-          </Text>
-          <Text semibold color={theme.textPrimary} size={2}>
-            {t("address")}:{" "}
-            <Text medium color={theme.textPrimary} size={2}>
-              {server?.ip}:{server?.port}
-            </Text>
-          </Text>
-          <Text semibold color={theme.textPrimary} size={2}>
-            {t("players")}:{" "}
-            <Text medium color={theme.textPrimary} size={2}>
-              {server?.playerCount}/{server?.maxPlayers}
-            </Text>
-          </Text>
-        </View>
-        {server?.hasPassword && (
-          <View style={styles.passwordSection}>
-            <Text semibold color={theme.textPrimary} size={2} numberOfLines={2}>
-              {t("server_join_prompt_enter_password")}
-            </Text>
-            <TextInput
-              placeholderTextColor={theme.textPlaceholder}
-              placeholder={t(
-                "server_join_prompt_enter_password_input_placeholder"
-              )}
-              value={password}
-              onChangeText={setPassword}
-              style={[styles.textInput, dynamicStyles.passwordInput]}
-            />
-          </View>
-        )}
-        <View>
-          <View style={styles.nicknameSection}>
+          {server?.hasPassword && (
+            <View style={styles.field}>
+              <Text
+                semibold
+                color={theme.textPrimary}
+                size={2}
+                numberOfLines={2}
+              >
+                {t("server_join_prompt_enter_password")}
+              </Text>
+              <TextInput
+                placeholderTextColor={theme.textPlaceholder}
+                placeholder={t(
+                  "server_join_prompt_enter_password_input_placeholder"
+                )}
+                value={password}
+                onChangeText={setPassword}
+                style={[defaultDialogStyles.input, inputColors]}
+              />
+            </View>
+          )}
+
+          <View style={[styles.field, styles.nicknameSection]}>
             <Text semibold color={theme.textPrimary} size={2}>
-              {t("nickname")}:
+              {t("nickname")}
             </Text>
-            <View style={styles.nicknameInputWrapper}>
+            <View>
               <TextInput
                 placeholderTextColor={theme.textPlaceholder}
                 placeholder={nickName}
@@ -467,8 +434,11 @@ const JoinServerPrompt = () => {
                 onChangeText={handleNicknameChange}
                 onFocus={openDropdown}
                 onBlur={closeDropdown}
-                // @ts-ignore
-                style={[styles.textInput, dynamicStyles.nicknameInput]}
+                style={[
+                  defaultDialogStyles.input,
+                  inputColors,
+                  !perServerNickname.length && styles.inheritedNickname,
+                ]}
               />
               {dropdownOpen && recentNicknames.length > 0 && (
                 <View
@@ -476,7 +446,7 @@ const JoinServerPrompt = () => {
                     styles.dropdown,
                     {
                       backgroundColor: theme.itemBackgroundColor,
-                      borderColor: theme.textSecondary,
+                      borderColor: ui.edge,
                     },
                   ]}
                 >
@@ -486,57 +456,63 @@ const JoinServerPrompt = () => {
                       onPress={() => selectNickname(name)}
                       style={styles.dropdownItem}
                     >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.dropdownItemText,
-                          { color: theme.textPrimary },
-                        ]}
-                      >
-                        {name}
-                      </Text>
+                      <Text color={theme.textPrimary}>{name}</Text>
                     </Pressable>
                   ))}
                 </View>
               )}
             </View>
           </View>
+
           <TouchableOpacity
-            style={[styles.connectButton, dynamicStyles.connectButton]}
+            style={[
+              defaultDialogStyles.button,
+              styles.connectAction,
+              {
+                backgroundColor: theme.primary,
+                opacity: selectedVersion ? 1 : 0.6,
+              },
+            ]}
             onPress={handleConnect}
             disabled={!selectedVersion}
           >
-            <Text semibold color={"#FFFFFF"} size={2}>
+            <Text semibold color="#FFFFFF" size={2}>
               {t("connect")}
             </Text>
           </TouchableOpacity>
-          <View style={styles.versionSection}>
+
+          <View style={[styles.field, styles.versionSection]}>
             <Text semibold color={theme.textPrimary} size={2}>
-              {t("samp_version")}:
+              {t("samp_version")}
             </Text>
             <DropdownList
-              style={[styles.versionDropdown, dynamicStyles.versionDropdown]}
+              style={[
+                styles.versionDropdown,
+                { backgroundColor: ui.inputFill },
+              ]}
               value={selectedVersion && getSampVersionName(selectedVersion)}
               items={getSampVersions().map((version) =>
                 getSampVersionName(version)
               )}
               onChange={handleVersionChange}
             />
+            {IN_GAME && <FeatureDisabledOverlay style={styles.overlay} />}
           </View>
-          {IN_GAME && <FeatureDisabledOverlay style={styles.overlay} />}
         </View>
 
         <TouchableOpacity
+          accessibilityLabel={t("close")}
           style={[
-            bigView ? styles.closeButtonBigView : styles.closeButtonNormal,
-            dynamicStyles.closeButton,
+            defaultDialogStyles.close,
+            { backgroundColor: ui.controlFill },
           ]}
           onPress={() => showPrompt(false)}
         >
           <Icon
+            svg
             image={images.icons.close}
-            size={bigView ? sc(15) : sc(20)}
-            color={bigView ? "white" : theme.textSecondary}
+            size={16}
+            color={theme.textPrimary}
           />
         </TouchableOpacity>
       </View>
@@ -545,147 +521,39 @@ const JoinServerPrompt = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    borderRadius: sc(10),
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 0,
-    },
-    shadowOpacity: 0.9,
-    shadowRadius: 10,
-    alignItems: "center",
-    paddingVertical: sc(11),
-    overflow: "visible",
-  },
-  bannerContainer: {
-    width: "100%",
-    height: 70 + sc(11),
-    marginHorizontal: "5%",
+  container: { width: 376 },
+  banner: {
+    height: 82,
     overflow: "hidden",
-    borderTopLeftRadius: sc(10),
-    borderTopRightRadius: sc(10),
+    borderTopLeftRadius: defaultSize.panelRadius - 1,
+    borderTopRightRadius: defaultSize.panelRadius - 1,
   },
-  bannerImage: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    height: "100%",
-    width: "100%",
-  },
-  logoSection: {
-    marginTop: 7,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    width: "100%",
-    paddingRight: sc(20),
-    paddingLeft: sc(10),
-  },
-  logoContainer: {
-    marginTop: -40,
-    marginBottom: -10,
-    height: 70,
-    width: 70,
-    borderRadius: 1000,
-    borderWidth: 2,
-    overflow: "hidden",
-  },
-  logoImage: {
-    height: "100%",
-    width: "100%",
-  },
-  iconOnly: {
-    marginTop: 7,
-  },
-  serverInfo: {
-    width: "100%",
-    paddingHorizontal: 15,
-    marginTop: 10,
-  },
-  passwordSection: {
-    marginTop: sc(15),
-    width: 300,
-    alignSelf: "center",
-  },
-  nicknameSection: {
-    marginTop: sc(10),
-    zIndex: 1,
-  },
-  nicknameInputWrapper: {
-    position: "relative",
-  },
+  bannerImage: { width: "100%", height: "100%" },
+  content: { padding: 16, gap: 9 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 9 },
+  identityInset: { paddingRight: 30 },
+  logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 2 },
+  serverName: { flex: 1, minWidth: 0, gap: 2 },
+  hostname: { fontSize: 17 },
+  address: { fontVariant: ["tabular-nums"], fontSize: 13 },
+  field: { gap: 5 },
+  connectAction: { order: 1 } as ViewStyle,
+  nicknameSection: { zIndex: 110 },
+  inheritedNickname: { fontStyle: "italic" },
+  versionSection: { zIndex: 90 },
   dropdown: {
     position: "absolute",
-    top: sc(43),
+    top: 35,
     left: 0,
-    width: 300,
-    borderRadius: sc(5),
+    right: 0,
+    borderRadius: defaultSize.radius,
     borderWidth: 1,
     overflow: "hidden",
     zIndex: 100,
   },
-  dropdownItem: {
-    paddingHorizontal: sc(8),
-    paddingVertical: sc(7),
-  },
-  dropdownItemText: {
-    fontFamily: "Proxima Nova Regular",
-    fontSize: sc(15),
-  },
-  textInput: {
-    fontFamily: "Proxima Nova Regular",
-    fontSize: sc(17),
-    paddingHorizontal: sc(10),
-    width: 300,
-    marginTop: sc(5),
-    height: sc(38),
-    borderRadius: sc(5),
-    // @ts-ignore
-    outlineStyle: "none",
-  },
-  connectButton: {
-    top: sc(52),
-    width: 300,
-    height: sc(38),
-    borderRadius: sc(5),
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  versionSection: {
-    top: -sc(28),
-    width: 300,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  versionDropdown: {
-    marginLeft: sc(10),
-    height: sc(30),
-    flex: 1,
-  },
-  overlay: {
-    top: sc(80),
-    bottom: sc(20),
-  },
-  closeButtonBigView: {
-    position: "absolute",
-    top: sc(5),
-    right: sc(5),
-    height: sc(30),
-    width: sc(30),
-    borderRadius: sc(3),
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 0,
-  },
-  closeButtonNormal: {
-    position: "absolute",
-    top: sc(15),
-    right: sc(15),
-    height: sc(20),
-    width: sc(20),
-    zIndex: 0,
-  },
+  dropdownItem: { paddingHorizontal: 10, paddingVertical: 6 },
+  versionDropdown: { height: 34, width: "100%" },
+  overlay: { zIndex: 101 },
 });
 
 export default JoinServerPrompt;

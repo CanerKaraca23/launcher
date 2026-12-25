@@ -1,6 +1,7 @@
 import { Image, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../../states/theme";
+import { defaultAppearance } from "../../../constants/defaultAppearance";
 import { webStyle } from "../../Legacy/styles";
 import "./themes.css";
 
@@ -14,15 +15,18 @@ export default function Themes() {
   const { t } = useTranslation();
   const { layout, setLayout, themeType, setTheme, theme, isLegacy } =
     useTheme();
+  const ui = defaultAppearance[themeType];
+  const accent = isLegacy ? theme.primary : ui.accent;
+  const labelFont = isLegacy ? pickerText : defaultPickerText;
   const radioStyle = {
-    accentColor: theme.primary,
+    accentColor: accent,
     color: theme.textPrimary,
     margin: "0 5px 0 0",
     verticalAlign: "middle",
   };
   return (
     <ScrollView
-      style={styles.picker}
+      style={isLegacy ? styles.picker : styles.defaultPicker}
       contentContainerStyle={[styles.content, isLegacy && styles.legacyContent]}
     >
       <View
@@ -30,55 +34,79 @@ export default function Themes() {
         role="radiogroup"
         accessibilityLabel={t("theme_layout")}
       >
-        {layouts.map(({ id, label }) => (
-          <label
-            key={id}
-            className="theme-choice"
-            style={{
-              ...choiceStyle,
-              borderRadius: isLegacy ? 3 : 6,
-              color: theme.textPrimary,
-              borderColor:
-                layout === id ? theme.primary : theme.itemBackgroundColor,
-              backgroundColor: theme.itemBackgroundColor,
-            }}
-          >
-            <Image
-              source={{ uri: `themes/${id}-${themeType}.webp` }}
-              style={styles.preview}
-              resizeMode="cover"
-            />
-            <span>
-              <input
-                type="radio"
-                name="launcher-layout"
-                value={id}
-                checked={layout === id}
-                style={radioStyle}
-                data-initial-focus={layout === id ? "" : undefined}
-                onChange={() => {
-                  setLayout(id);
-                  requestAnimationFrame(() =>
-                    document
-                      .querySelector<HTMLInputElement>(
-                        'input[name="launcher-layout"]:checked'
-                      )
-                      ?.focus()
-                  );
-                }}
+        {layouts.map(({ id, label }) => {
+          const selected = layout === id;
+          return (
+            <label
+              key={id}
+              className="theme-choice"
+              style={{
+                ...choiceStyle,
+                ...labelFont,
+                borderRadius: isLegacy ? 3 : 6,
+                color: theme.textPrimary,
+                border: isLegacy
+                  ? `2px solid ${selected ? accent : theme.itemBackgroundColor}`
+                  : 0,
+                backgroundColor: isLegacy
+                  ? theme.itemBackgroundColor
+                  : selected
+                    ? ui.selected
+                    : ui.inputFill,
+              }}
+            >
+              <Image
+                source={{ uri: `themes/${id}-${themeType}.webp` }}
+                style={styles.preview}
+                resizeMode="cover"
               />
-              {t(label)}
-            </span>
-          </label>
-        ))}
+              <span>
+                <input
+                  type="radio"
+                  name="launcher-layout"
+                  value={id}
+                  checked={selected}
+                  style={radioStyle}
+                  data-initial-focus={selected ? "" : undefined}
+                  onChange={() => {
+                    setLayout(id);
+                    requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLInputElement>(
+                          'input[name="launcher-layout"]:checked'
+                        )
+                        ?.focus()
+                    );
+                  }}
+                />
+                {t(label)}
+              </span>
+            </label>
+          );
+        })}
       </View>
       <View
-        style={styles.modes}
+        style={[
+          styles.modes,
+          !isLegacy && styles.modeGroup,
+          !isLegacy && { backgroundColor: ui.inputFill },
+        ]}
         role="radiogroup"
         accessibilityLabel={t("theme_color_mode")}
       >
         {modes.map((mode) => (
-          <label key={mode} style={{ ...pickerText, color: theme.textPrimary }}>
+          <label
+            key={mode}
+            style={{
+              ...labelFont,
+              ...(!isLegacy && {
+                ...modeOption,
+                backgroundColor: themeType === mode ? ui.selected : undefined,
+              }),
+              color:
+                !isLegacy && themeType === mode ? ui.accent : theme.textPrimary,
+            }}
+          >
             <input
               type="radio"
               name="launcher-color-mode"
@@ -98,20 +126,30 @@ export default function Themes() {
 const pickerText = {
   font: '600 13px "Segoe UI", sans-serif',
 };
+const defaultPickerText = {
+  font: '13px "Proxima Nova Semibold", sans-serif',
+};
 
 const choiceStyle = {
-  ...pickerText,
   display: "grid",
   alignContent: "start",
   gap: 5,
   padding: 5,
-  border: "2px solid",
+  cursor: "pointer",
+};
+
+const modeOption = {
+  display: "inline-flex",
+  alignItems: "center",
+  padding: "5px 9px",
+  borderRadius: 5,
   cursor: "pointer",
 };
 
 const styles = StyleSheet.create({
   picker: { flex: 1, minHeight: 0 },
-  content: { paddingTop: 16, paddingBottom: 8, paddingHorizontal: 14 },
+  defaultPicker: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  content: { paddingTop: 14, paddingBottom: 12, paddingHorizontal: 16 },
   legacyContent: { paddingTop: 8, paddingHorizontal: 0, paddingBottom: 0 },
   layouts: webStyle({
     display: "grid",
@@ -129,5 +167,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 12,
     marginTop: 6,
+  },
+  modeGroup: {
+    alignSelf: "center",
+    padding: 3,
+    gap: 3,
+    borderRadius: 6,
+    marginTop: 10,
   },
 });

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Icon from "../components/Icon";
 import TabBar from "../components/TabBar";
 import { images } from "../constants/images";
+import { defaultAppearance, defaultSize } from "../constants/defaultAppearance";
 import { useRecentNicknames } from "../hooks/useRecentNicknames";
 import { useGenericTempState } from "../states/genericStates";
 import { useSettings } from "../states/settings";
@@ -13,7 +14,8 @@ import { ListType } from "../utils/types";
 
 const NavBar = memo(() => {
   const { t, i18n } = useTranslation();
-  const { theme } = useTheme();
+  const { theme, themeType } = useTheme();
+  const ui = defaultAppearance[themeType];
   const { nickName, setNickName, recentNicknames } = useSettings();
   const { setListType, listType } = useGenericTempState();
 
@@ -50,20 +52,16 @@ const NavBar = memo(() => {
     () => ({
       nicknameIcon: [
         styles.nicknameIconContainer,
-        { backgroundColor: theme.itemBackgroundColor },
+        { backgroundColor: "transparent" },
       ],
       nicknameInput: {
         fontFamily: "Proxima Nova Regular",
-        backgroundColor: theme.textInputBackgroundColor,
+        backgroundColor: "transparent",
         color: theme.textPrimary,
-        fontSize: sc(17),
-        width: sc(160),
-        marginLeft: sc(10),
-        height: sc(35),
-        paddingHorizontal: sc(5),
-        borderRadius: sc(5),
-        // @ts-ignore
-        outlineStyle: "none",
+        fontSize: 14,
+        width: 140,
+        height: defaultSize.control - 2,
+        paddingRight: 8,
       },
     }),
     [theme]
@@ -83,7 +81,10 @@ const NavBar = memo(() => {
     <View style={styles.container}>
       <TabBar onChange={handleTabChange} list={tabList} selected={listType} />
       <View style={styles.inputs}>
-        <View style={styles.nicknameContainer}>
+        <View
+          id="default-nickname-field"
+          style={[styles.nicknameContainer, { backgroundColor: ui.inputFill }]}
+        >
           <View style={dynamicStyles.nicknameIcon}>
             <Icon
               title={t("nickname")}
@@ -108,7 +109,7 @@ const NavBar = memo(() => {
                   styles.dropdown,
                   {
                     backgroundColor: theme.itemBackgroundColor,
-                    borderColor: theme.textSecondary,
+                    borderColor: ui.edge,
                   },
                 ]}
               >
@@ -139,7 +140,12 @@ const NavBar = memo(() => {
 });
 
 const styles = StyleSheet.create({
-  container: { width: "100%", height: 30, flexDirection: "row", zIndex: 50 },
+  container: {
+    width: "100%",
+    height: defaultSize.control,
+    flexDirection: "row",
+    zIndex: 50,
+  },
   iconsContainer: {
     height: "100%",
     aspectRatio: 1,
@@ -155,13 +161,16 @@ const styles = StyleSheet.create({
   },
   inputs: {
     height: "100%",
+    marginLeft: 8,
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
   },
   nicknameContainer: {
-    height: sc(35),
+    height: defaultSize.control,
+    borderRadius: defaultSize.radius,
+    paddingHorizontal: 1,
     flexDirection: "row",
     alignItems: "center",
   },
@@ -170,9 +179,9 @@ const styles = StyleSheet.create({
   },
   dropdown: {
     position: "absolute",
-    top: sc(36),
+    top: defaultSize.control + 3,
     left: 0,
-    width: sc(160),
+    width: 140,
     borderRadius: sc(5),
     borderWidth: 1,
     overflow: "hidden",
@@ -187,8 +196,8 @@ const styles = StyleSheet.create({
     fontSize: sc(15),
   },
   nicknameIconContainer: {
-    height: sc(35),
-    width: sc(35),
+    height: 28,
+    width: 32,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: sc(5),

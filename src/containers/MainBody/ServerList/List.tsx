@@ -2,6 +2,7 @@ import {
   MutableRefObject,
   ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -10,7 +11,7 @@ import BigList from "react-native-big-list";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../../states/theme";
 import { useGenericTempState } from "../../../states/genericStates";
-import { sc } from "../../../utils/sizeScaler";
+import { DEFAULT_ROW_HEIGHT } from "./defaultTableStyles";
 import { getServerEndpoint, ListType, Server } from "../../../utils/types";
 import ListHeader from "./ListHeader";
 import { LegacyButton, LegacyIcon, LegacyText } from "../../Legacy/Controls";
@@ -215,9 +216,23 @@ function LegacyGrid({ children }: { children: ReactNode }) {
 const List = (props: Props) => {
   const { isLegacy, themeType } = useTheme();
   const ref = useRef<BigList<Server>>(null);
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
   const { data, scrollAnchor } = props;
   const listType = useGenericTempState((state) => state.listType);
-  const itemHeight = isLegacy ? LEGACY_ROW_HEIGHT : sc(39);
+  const itemHeight = isLegacy ? LEGACY_ROW_HEIGHT : DEFAULT_ROW_HEIGHT;
+
+  useLayoutEffect(() => {
+    if (isLegacy) return;
+    const scrollView = ref.current?.getNativeScrollRef();
+    if (!(scrollView instanceof HTMLElement)) return;
+
+    const measure = () =>
+      setScrollbarWidth(scrollView.offsetWidth - scrollView.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scrollView);
+    return () => observer.disconnect();
+  }, [isLegacy]);
 
   useEffect(() => {
     const savedAnchor = scrollAnchor?.current;
@@ -263,14 +278,14 @@ const List = (props: Props) => {
   if (isLegacy) return <LegacyGrid>{list}</LegacyGrid>;
   return (
     <View style={styles.mainContainer} ref={props.listRef} id="main-container">
-      <ListHeader />
+      <ListHeader scrollbarWidth={scrollbarWidth} />
       {list}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  mainContainer: { flex: 1 },
+  mainContainer: { flex: 1, minWidth: 0, minHeight: 0 },
 });
 
 export default List;
