@@ -23,7 +23,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@react-native-clipboard/clipboard": "^1.17.2",
     "@tauri-apps/api": "^1.6.0",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "chart.js": "^4.6.3",
     "i18next": "^27.2.16",
     "patch-package": "^8.0.1",
@@ -36,17 +36,17 @@
     "react-native-big-list": "^1.6.4",
     "react-native-web": "^0.22.0",
     "tauri-plugin-upload-api": "https://github.com/tauri-apps/tauri-plugin-upload#v1",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^1.6.3",
     "@types/node": "26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "prettier": "^3.10.3",
     "react-native": "^0.88.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   }
 }
